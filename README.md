@@ -2,7 +2,9 @@
 
 With the rolling 180 day Vine window, it occurs to me that this can catch you by surprise.  For example if you have requested 100 items, and reviewed 90 of them you have a 90% review rate.  Over the course of 3 days 5 of those reviewed items roll off.  Now you have 85 reviewed items out of 95 items, which is 89.47%.  Does that drop you out of gold?  Unknown, but I'd rather avoid the situation by knowing what my stats could look like in the future.
 
-My coding skills are weak, so AI did all the real work here.  I designed this around what I wanted and as the sole target audience, it meets my needs.  I decided to make it public in case others want to use it.  Remember, AI can make mistakes, and I can make even more, so the code is there for you to review.
+My coding skills are weak, so AI did all the real work here.  I designed this around what I wanted and as the sole target audience, it meets my needs.  I decided to make it public in case others want to use it.  Remember, AI can make mistakes, and I can make even more, so the code is there for you to review.  Use it as it exists, fork and modify it, or take the concepts and implement them in your own way and create a totally new app.
+
+Why an app instead of a browser extension?  See above paragraph, that's even further out of my knowledge and I'm for sure not going through the process to actually publish an extension especially since I was just making this for myself.
 
 Windows app for Amazon Vine Voices that keeps track of your **rolling 180-day Vine statistics**: how many items you've requested, how many you've reviewed, and where your review rate stands against the Silver and Gold tier minimums. It also shows which orders roll out of the window soon and how that will change your numbers.
 
