@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using System.Windows;
 using Microsoft.Win32;
@@ -59,6 +59,7 @@ public partial class MainWindow : Window
         {
             var today = DateTime.Today;
             var years = today.Month == 1 ? new[] { today.Year - 1, today.Year } : new[] { today.Year };
+            var firstImport = _db.CountOrderRows() == 0;
             var outcome = await AmazonReportWindow.RunAsync(_db.Paths.DataFolder, years);
 
             if (outcome.Cancelled && outcome.Files.Count == 0)
@@ -102,6 +103,7 @@ public partial class MainWindow : Window
                 MessageBox.Show(this, FetchStatus.Text, "Amazon report", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             RefreshAll();
+            if (firstImport && added > 0) ShowFirstImportTip();
         }
         catch (Exception ex)
         {
@@ -178,9 +180,11 @@ public partial class MainWindow : Window
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + "\\Downloads",
         };
         if (dlg.ShowDialog(this) != true) return;
+        var firstImport = _db.CountOrderRows() == 0;
+        ImportResult? imported = null;
         try
         {
-            var result = ImportFile(dlg.FileName, backup: true);
+            var result = imported = ImportFile(dlg.FileName, backup: true);
             var msg = new StringBuilder("Import finished: " + result);
             if (result.Warnings.Count > 0)
             {
@@ -199,6 +203,33 @@ public partial class MainWindow : Window
             MessageBox.Show(this, "The file could not be read:\n\n" + ex.Message, "Import", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         RefreshAll();
+        if (firstImport && imported is { Added: > 0 }) ShowFirstImportTip();
+    }
+
+    private const string FirstImportTipKey = "first_import_tip_shown";
+
+    /// <summary>
+    /// Shown once, after the first report is imported: Amazon's report doesn't say which items were reviewed,
+    /// so everything starts out as not reviewed.
+    /// </summary>
+    private void ShowFirstImportTip()
+    {
+        if (_db.GetValue(FirstImportTipKey) is not null) return;
+        _db.SetValue(FirstImportTipKey, DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        const string tip =
+            "Your Vine orders are in. One thing to do before the numbers are right:\n\n" +
+            "Amazon's report doesn't say which items you've already reviewed, so every item starts out as not reviewed.\n\n" +
+            "To mark the ones you've reviewed:\n" +
+            "  1. Open Items & Reviews.\n" +
+            "  2. Select the reviewed items. Hold Ctrl to pick several, or Shift to pick a range. " +
+            "The \"Not reviewed\" filter at the top helps.\n" +
+            "  3. Click \"Mark selected as reviewed\".\n\n" +
+            "From now on you don't need to do this for reviews you write with \"Write a review…\": " +
+            "saving a review there marks the item as reviewed automatically.\n\n" +
+            "Open Items & Reviews now?";
+        if (MessageBox.Show(this, tip, "Welcome to Rolling Vine Stats", MessageBoxButton.YesNo, MessageBoxImage.Information)
+            == MessageBoxResult.Yes)
+            TopNav.SelectedIndex = 1;
     }
 
     private void WriteReview_Click(object sender, RoutedEventArgs e) => ReviewWindow.Open(_db, RefreshAll, null);
