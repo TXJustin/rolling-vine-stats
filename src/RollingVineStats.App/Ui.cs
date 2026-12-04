@@ -18,15 +18,18 @@ internal static class Ui
         (B("#D3EBDD"), B("#0E4A2C"), B("#2E8B57"), "Comfortable"),
     ];
 
-    public static Border Tile(string label, string value, string caption, Rating? rating = null, double width = 200)
+    public static Border Tile(string label, string value, string caption, Rating? rating = null, double width = 200, string? tier = null)
     {
         var p = rating is null ? default : Palette[(int)rating.Value];
         var stack = new StackPanel();
         stack.Children.Add(new TextBlock { Text = label, FontSize = 14, FontWeight = FontWeights.SemiBold, Opacity = 0.85 });
+        if (tier is not null)
+            stack.Children.Add(new TextBlock { Text = tier, FontSize = 12, FontStyle = FontStyles.Italic, Opacity = 0.75 });
         stack.Children.Add(new TextBlock { Text = value, FontSize = 34, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 2, 0, 2) });
         if (rating is not null)
             stack.Children.Add(new TextBlock { Text = p.Word, FontSize = 12, FontWeight = FontWeights.SemiBold });
-        stack.Children.Add(new TextBlock { Text = caption, FontSize = 12, Opacity = 0.75, TextWrapping = TextWrapping.Wrap });
+        if (caption.Length > 0)
+            stack.Children.Add(new TextBlock { Text = caption, FontSize = 12, Opacity = 0.75, TextWrapping = TextWrapping.Wrap });
 
         var border = new Border
         {
@@ -52,7 +55,7 @@ internal static class Ui
     }
 
     /// <summary>A round version of <see cref="Tile"/>, used for projected (not current) numbers.</summary>
-    public static Border Circle(string label, string value, string caption, Rating? rating = null, double size = 190)
+    public static Border Circle(string label, string value, string caption, Rating? rating = null, double size = 190, string? tier = null)
     {
         var p = rating is null ? default : Palette[(int)rating.Value];
         var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Width = size * 0.74 };
@@ -62,9 +65,10 @@ internal static class Ui
             TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap,
         };
         stack.Children.Add(T(label, 13, FontWeights.SemiBold, 0.85));
+        if (tier is not null) { var t = T(tier, 11, FontWeights.Normal, 0.75); t.FontStyle = FontStyles.Italic; stack.Children.Add(t); }
         stack.Children.Add(T(value, 30, FontWeights.Bold));
         if (rating is not null) stack.Children.Add(T(p.Word, 12, FontWeights.SemiBold));
-        stack.Children.Add(T(caption, 11, FontWeights.Normal, 0.75));
+        if (caption.Length > 0) stack.Children.Add(T(caption, 11, FontWeights.Normal, 0.75));
 
         var border = new Border
         {
@@ -91,6 +95,4 @@ internal static class Ui
 
     public static string Pct(double? p) => StatsCalculator.FormatPercent(p);
 
-    public static string Cutoffs(Threshold t, string unit = "%") =>
-        $"Minimum {t.RedBelow:0.##}{unit} · green at {t.GreenAtOrAbove:0.##}{unit}";
 }

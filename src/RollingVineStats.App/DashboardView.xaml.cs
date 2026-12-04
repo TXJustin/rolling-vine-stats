@@ -30,8 +30,8 @@ public partial class DashboardView : UserControl
                               "They'll count once you import a newer report.";
 
         CurrentTiles.Children.Clear();
-        CurrentTiles.Children.Add(Ui.Tile("Items requested", w.Requested.ToString(),
-            "Gold tier · " + Ui.Cutoffs(s.GoldItemCount, " items"), s.GoldItemCount.Rate(w.Requested)));
+        CurrentTiles.Children.Add(Ui.Tile("Items requested", w.Requested.ToString(), "",
+            s.GoldItemCount.Rate(w.Requested), tier: "Gold tier"));
         CurrentTiles.Children.Add(Ui.Tile("Items reviewed", w.Reviewed.ToString(),
             $"{w.Requested - w.Reviewed} still to review"));
         AddPercentTiles(CurrentTiles, s, w);
@@ -45,8 +45,8 @@ public partial class DashboardView : UserControl
               $"({f.LeavingReviewed} reviewed, {f.Leaving - f.LeavingReviewed} not). " +
               "If you request and review nothing new, you'd then have:";
         ForecastTiles.Children.Clear();
-        ForecastTiles.Children.Add(Ui.Circle("Items requested", f.After.Requested.ToString(),
-            "Gold tier · " + Ui.Cutoffs(s.GoldItemCount, " items"), s.GoldItemCount.Rate(f.After.Requested)));
+        ForecastTiles.Children.Add(Ui.Circle("Items requested", f.After.Requested.ToString(), "",
+            s.GoldItemCount.Rate(f.After.Requested), tier: "Gold tier"));
         ForecastTiles.Children.Add(Ui.Circle("Items reviewed", f.After.Reviewed.ToString(),
             $"{f.After.Requested - f.After.Reviewed} still to review"));
         AddPercentTiles(ForecastTiles, s, f.After, round: true);
@@ -75,16 +75,16 @@ public partial class DashboardView : UserControl
 
     private static void AddPercentTiles(Panel panel, AppSettings s, WindowStats w, bool round = false)
     {
-        Func<string, string, string, Rating?, Border> make = round ? (a, b, c, r) => Ui.Circle(a, b, c, r) : (a, b, c, r) => Ui.Tile(a, b, c, r);
+        Border Make(string value, string caption, Rating? rating, string? tier) => round
+            ? Ui.Circle("Review rate", value, caption, rating, tier: tier)
+            : Ui.Tile("Review rate", value, caption, rating, tier: tier);
         if (w.Percent is null)
         {
-            panel.Children.Add(make("Review rate", "—", "No items in the window", null));
+            panel.Children.Add(Make("—", "No items in the window", null, null));
             return;
         }
-        panel.Children.Add(make("Silver tier", Ui.Pct(w.Percent), "Review rate · " + Ui.Cutoffs(s.SilverPercent),
-            s.SilverPercent.Rate(w.Percent.Value)));
-        panel.Children.Add(make("Gold tier", Ui.Pct(w.Percent), "Review rate · " + Ui.Cutoffs(s.GoldPercent),
-            s.GoldPercent.Rate(w.Percent.Value)));
+        panel.Children.Add(Make(Ui.Pct(w.Percent), "", s.SilverPercent.Rate(w.Percent.Value), "Silver tier"));
+        panel.Children.Add(Make(Ui.Pct(w.Percent), "", s.GoldPercent.Rate(w.Percent.Value), "Gold tier"));
     }
 
     private void SetDays(int days)
