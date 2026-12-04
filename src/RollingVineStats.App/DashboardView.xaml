@@ -11,8 +11,26 @@
             <StackPanel Orientation="Horizontal" Margin="0,14,0,8">
                 <TextBlock Text="Projected · rolling off in the next" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
                 <Button Content="−" Click="Minus_Click" Width="34" Margin="10,0,0,0" ToolTip="One day fewer" />
+                <!-- Plain template: the Windows 11 style adds a clear (✕) button that crowds out the number in a box this small. -->
                 <TextBox x:Name="DaysBox" Width="56" Margin="4,0" TextAlignment="Center" VerticalContentAlignment="Center"
-                         FontSize="16" LostKeyboardFocus="DaysBox_Commit" KeyDown="DaysBox_KeyDown" />
+                         FontSize="16" MaxLength="3" ToolTip="Type a number of days and press Enter"
+                         LostKeyboardFocus="DaysBox_Commit" KeyDown="DaysBox_KeyDown"
+                         GotKeyboardFocus="DaysBox_GotFocus" PreviewMouseLeftButtonDown="DaysBox_PreviewMouseDown">
+                    <TextBox.Template>
+                        <ControlTemplate TargetType="TextBox">
+                            <Border x:Name="Bd" CornerRadius="4" BorderThickness="1,1,1,2"
+                                    Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"
+                                    BorderBrush="{DynamicResource {x:Static SystemColors.ControlDarkBrushKey}}">
+                                <ScrollViewer x:Name="PART_ContentHost" Margin="4,2" VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </TextBox.Template>
+                </TextBox>
                 <Button Content="+" Click="Plus_Click" Width="34" ToolTip="One day more" />
                 <TextBlock Text="days" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0" />
             </StackPanel>

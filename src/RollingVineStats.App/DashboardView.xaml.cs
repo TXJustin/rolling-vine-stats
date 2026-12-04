@@ -106,6 +106,17 @@ public partial class DashboardView : UserControl
 
     private void DaysBox_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter) DaysBox_Commit(sender, e);
+        if (e.Key == Key.Enter) { DaysBox_Commit(sender, e); DaysBox.SelectAll(); }
+        else if (e.Key == Key.Escape) { DaysBox.Text = _db.LoadSettings().RollOffDays.ToString(); DaysBox.SelectAll(); }
+    }
+
+    // Clicking into the box selects the number, so typing replaces it.
+    private void DaysBox_GotFocus(object sender, KeyboardFocusChangedEventArgs e) => DaysBox.SelectAll();
+
+    private void DaysBox_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (DaysBox.IsKeyboardFocusWithin) return;
+        DaysBox.Focus();
+        e.Handled = true;
     }
 }
