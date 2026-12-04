@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RollingVineStats.App/RollingVineStats.App.csproj" />
+    <Project Path="src/RollingVineStats.Core/RollingVineStats.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RollingVineStats.Tests/RollingVineStats.Tests.csproj" />
+  </Folder>
+</Solution>

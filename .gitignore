@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+# Personal data - never commit
+*.xlsx
+*.csv
+*.db
