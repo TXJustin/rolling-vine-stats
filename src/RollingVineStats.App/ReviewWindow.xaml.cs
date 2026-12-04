@@ -3,29 +3,54 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
 using RollingVineStats.Core;
 
 namespace RollingVineStats.App;
 
 /// <summary>
-/// Amazon's review page in a built-in browser, with a review form beside it. Replaces the Text Blaze snippet:
-/// "Save &amp; fill" stores the review locally and fills Amazon's form; the user adds media and submits on Amazon.
+/// A small browser for writing Vine reviews, replacing the Text Blaze snippet. The first tab is the Vine reviews
+/// list; each item opened from it gets a closable Review tab and Product tab. The form on the right belongs to the
+/// item whose tab is showing, and each item keeps its own unsaved text. "Save &amp; fill" stores the review locally
+/// and fills Amazon's form; the user adds media and submits on Amazon.
 /// </summary>
 public partial class ReviewWindow : Window
 {
+    private enum Kind { Vine, Review, Product }
+
+    /// <summary>One item being reviewed: its tabs, browsers and form contents.</summary>
+    private sealed class ItemSession(string asin)
+    {
+        public string Asin { get; } = asin;
+        public ReviewTarget Target { get; set; } = null!;
+        public TabItem ReviewTab { get; set; } = null!;
+        public WebView2 ReviewWeb { get; set; } = null!;
+        public TabItem? ProductTab { get; set; }
+        public WebView2? ProductWeb { get; set; }
+        public string? PageProductName { get; set; }
+        public int? Stars { get; set; }
+        public string Title { get; set; } = "";
+        public string Body { get; set; } = "";
+        public bool Dirty { get; set; }
+        public string Status { get; set; } = "";
+    }
+
     private static ReviewWindow? _instance;
 
     private readonly Database _db;
     private readonly Action _changed;
+    private readonly List<ItemSession> _sessions = [];
+    private readonly Dictionary<TabItem, WebView2> _tabWeb = [];
+    private readonly Dictionary<WebView2, Task> _ready = [];
+    private CoreWebView2Environment? _env;
     private string? _pendingUrl;      // requested before the browser finished starting
-    private ReviewTarget? _target;    // the item the form is for
-    private string? _pageProductName; // product name read from Amazon's page
+    private ItemSession? _active;      // item whose form is showing
     private bool _loading;
-    private bool _dirty;
 
-    /// <summary>Opens (or brings forward) the review window, on the review page for <paramref name="asin"/> or the Vine reviews page.</summary>
+    /// <summary>Opens (or brings forward) the review window: on <paramref name="asin"/>'s review page, or the Vine reviews list.</summary>
     public static void Open(Database db, Action changed, string? asin)
     {
         if (_instance is null)
@@ -39,7 +64,8 @@ public partial class ReviewWindow : Window
             if (_instance.WindowState == WindowState.Minimized) _instance.WindowState = WindowState.Normal;
             _instance.Activate();
         }
-        _instance.Navigate(asin is null ? AmazonPage.VineReviewsUrl : AmazonPage.ReviewUrl(asin));
+        if (asin is null) _instance.BrowserTabs.SelectedItem = _instance.VineTab;
+        else _instance.Route(AmazonPage.ReviewUrl(asin), null);
     }
 
     private ReviewWindow(Database db, Action changed)
@@ -47,152 +73,369 @@ public partial class ReviewWindow : Window
         _db = db;
         _changed = changed;
         InitializeComponent();
+        _tabWeb[VineTab] = VineWeb;
+        SpellingMenu.Attach(db.Paths.DataFolder, TitleBox, BodyBox);
         Stars.ValueChanged += (_, _) => MarkDirty();
         Loaded += async (_, _) => await StartBrowserAsync();
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; Fill_Click(this, e); }
+            if (e.Key == Key.W && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; CloseTab(BrowserTabs.SelectedItem as TabItem); }
         };
-        ShowTarget(null);
+        ShowForm(null);
     }
 
-    // ------------------------------------------------------------ browser
+    // ------------------------------------------------------------ browsers and tabs
+
+    private WebView2 CurrentWeb => BrowserTabs.SelectedItem is TabItem t && _tabWeb.TryGetValue(t, out var w) ? w : VineWeb;
 
     private async Task StartBrowserAsync()
     {
         try
         {
             // Browser profile (Amazon sign-in, cookies) lives in local app data, not the synced Documents folder.
-            var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Rolling Vine Stats", "Browser");
-            var env = await CoreWebView2Environment.CreateAsync(null, profile);
-            await Web.EnsureCoreWebView2Async(env);
+            // All tabs share it, so one sign-in covers everything.
+            var profile = Environment.GetEnvironmentVariable("RVS_BROWSER_PROFILE") // separate profile for testing
+                          ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                                 "Rolling Vine Stats", "Browser");
+            _env = await CoreWebView2Environment.CreateAsync(null, profile);
+            var ready = InitWebAsync(VineWeb, Kind.Vine, null);
+            _ready[VineWeb] = ready;
+            await ready;
         }
         catch (Exception ex) when (ex is WebView2RuntimeNotFoundException or COMException or IOException)
         {
             BrowserMessage.Text = "The built-in browser could not start. It needs the Microsoft Edge WebView2 Runtime, " +
                                   "which is part of Windows 11 (download it from Microsoft if it was removed).\n\n" + ex.Message;
             BrowserMessage.Visibility = Visibility.Visible;
+            BrowserTabs.Visibility = VineWeb.Visibility = Visibility.Collapsed;
             return;
         }
+        VineWeb.CoreWebView2.Navigate(AmazonPage.VineReviewsUrl);
+        if (_pendingUrl is { } url) { _pendingUrl = null; Route(url, null); }
+    }
 
-        var core = Web.CoreWebView2;
+    private async Task InitWebAsync(WebView2 web, Kind kind, ItemSession? s)
+    {
+        await web.EnsureCoreWebView2Async(_env);
+        var core = web.CoreWebView2;
         core.Settings.IsStatusBarEnabled = true;
-        core.SourceChanged += (_, _) => OnUrlChanged(core.Source);
-        core.HistoryChanged += (_, _) => { BackButton.IsEnabled = core.CanGoBack; ForwardButton.IsEnabled = core.CanGoForward; };
-        core.NavigationCompleted += async (_, _) => await ReadProductNameAsync();
-        // Keep links that would open a new window inside this one.
-        core.NewWindowRequested += (_, e) => { e.Handled = true; core.Navigate(e.Uri); };
-
-        Navigate(_pendingUrl ?? AmazonPage.VineReviewsUrl);
-        _pendingUrl = null;
-    }
-
-    private void Navigate(string url)
-    {
-        if (Web.CoreWebView2 is null) { _pendingUrl = url; return; }
-        Web.CoreWebView2.Navigate(url);
-    }
-
-    private void OnUrlChanged(string url)
-    {
-        AddressBox.Text = url;
-        var asin = AmazonPage.ReviewAsin(url);
-        if (asin is null || asin == _target?.Asin) return;
-        if (_dirty && _target is not null)
+        core.SourceChanged += (_, _) => { if (web == CurrentWeb) ShowNavigation(); };
+        core.HistoryChanged += (_, _) => { if (web == CurrentWeb) ShowNavigation(); };
+        // Amazon opens review buttons and product links in new windows: send each to the right tab.
+        core.NewWindowRequested += (_, e) => { e.Handled = true; Route(e.Uri, web); };
+        core.NavigationStarting += (_, e) =>
         {
-            var answer = MessageBox.Show(this, $"Save your unsaved review of \"{Short(ProductName())}\" before switching to the new item?",
-                "Rolling Vine Stats", MessageBoxButton.YesNo, MessageBoxImage.Question);
-            if (answer == MessageBoxResult.Yes) SaveCurrent();
-        }
-        _pageProductName = null;
-        ShowTarget(_db.FindReviewTarget(asin));
+            if (!Belongs(kind, s, e.Uri)) { e.Cancel = true; Route(e.Uri, web); }
+        };
+        if (kind == Kind.Review && s is not null)
+            core.NavigationCompleted += async (_, _) => await ReadProductNameAsync(s);
     }
 
-    private async Task ReadProductNameAsync()
+    /// <summary>Whether a page may load in a tab of this kind, or should go to another tab.</summary>
+    private static bool Belongs(Kind kind, ItemSession? s, string url)
     {
-        if (_target is null || Web.CoreWebView2 is null || AmazonPage.ReviewAsin(Web.CoreWebView2.Source) != _target.Asin) return;
+        var review = AmazonPage.ReviewAsin(url);
+        var product = review is null ? AmazonPage.ProductAsin(url) : null;
+        return kind switch
+        {
+            Kind.Vine => review is null && product is null,        // items open in their own tabs
+            Kind.Review => (review is null || review == s?.Asin) && product is null,
+            _ => review is null,                                     // product tab: browse freely, but not into reviews
+        };
+    }
+
+    private void Navigate(WebView2 web, string url)
+    {
+        if (web.CoreWebView2 is not null) { web.CoreWebView2.Navigate(url); return; }
+        if (_ready.TryGetValue(web, out var ready))
+            ready.ContinueWith(_ => web.CoreWebView2?.Navigate(url), TaskScheduler.FromCurrentSynchronizationContext());
+    }
+
+    /// <summary>Opens a link in the tab it belongs in, creating the item's tabs if needed.</summary>
+    private void Route(string url, WebView2? from)
+    {
+        if (_env is null) { _pendingUrl = url; return; }
+        if (AmazonPage.ReviewAsin(url) is { } reviewAsin)
+        {
+            var isNew = !_sessions.Any(x => x.Asin == reviewAsin);
+            var s = Session(reviewAsin, reviewUrl: url);
+            if (!isNew && AmazonPage.ReviewAsin(s.ReviewWeb.CoreWebView2?.Source) != reviewAsin) Navigate(s.ReviewWeb, url);
+            BrowserTabs.SelectedItem = s.ReviewTab;
+        }
+        else if (AmazonPage.ProductAsin(url) is { } productAsin)
+        {
+            var s = _sessions.FirstOrDefault(x => x.Asin == productAsin);
+            if (s is null) s = Session(productAsin, productUrl: url);
+            else if (s.ProductWeb is null) ProductBrowser(s, url);
+            else if (s.ProductWeb.CoreWebView2?.Source != url) Navigate(s.ProductWeb, url);
+            BrowserTabs.SelectedItem = s.ProductTab;
+        }
+        else
+        {
+            Navigate(from ?? CurrentWeb, url);
+        }
+    }
+
+    /// <summary>The item's session, creating its Review and Product tabs if it isn't open yet.</summary>
+    private ItemSession Session(string asin, string? reviewUrl = null, string? productUrl = null)
+    {
+        var s = _sessions.FirstOrDefault(x => x.Asin == asin);
+        if (s is not null) return s;
+
+        s = new ItemSession(asin) { Target = _db.FindReviewTarget(asin) };
+        s.Stars = s.Target.Existing?.Stars;
+        s.Title = s.Target.Existing?.Title ?? "";
+        s.Body = s.Target.Existing?.Body ?? "";
+        _sessions.Add(s);
+
+        var session = s;
+        s.ReviewWeb = NewBrowser(Kind.Review, s);
+        s.ReviewTab = NewTab(s.ReviewWeb, () => CloseItem(session, cancel: false), insertAfter: LastTab());
+        Navigate(s.ReviewWeb, reviewUrl ?? AmazonPage.ReviewUrl(asin));
+        ProductBrowser(s, productUrl ?? AmazonPage.ProductUrl(asin));
+        UpdateTabHeaders(s);
+        return s;
+    }
+
+    private WebView2 ProductBrowser(ItemSession s, string url)
+    {
+        if (s.ProductWeb is not null) return s.ProductWeb;
+        s.ProductWeb = NewBrowser(Kind.Product, s);
+        s.ProductTab = NewTab(s.ProductWeb, () => CloseProduct(s), insertAfter: s.ReviewTab);
+        Navigate(s.ProductWeb, url);
+        UpdateTabHeaders(s);
+        return s.ProductWeb;
+    }
+
+    private WebView2 NewBrowser(Kind kind, ItemSession s)
+    {
+        var web = new WebView2 { Visibility = Visibility.Hidden };
+        BrowserHost.Children.Insert(0, web);
+        _ready[web] = InitWebAsync(web, kind, s);
+        return web;
+    }
+
+    private TabItem LastTab() => (TabItem)BrowserTabs.Items[^1];
+
+    private TabItem NewTab(WebView2 web, Action close, TabItem insertAfter)
+    {
+        var text = new TextBlock { VerticalAlignment = VerticalAlignment.Center, MaxWidth = 170, TextTrimming = TextTrimming.CharacterEllipsis };
+        var x = new Button
+        {
+            Content = "✕", FontSize = 10, Padding = new Thickness(4, 1, 4, 1), Margin = new Thickness(6, 0, 0, 0),
+            Background = System.Windows.Media.Brushes.Transparent, BorderThickness = new Thickness(0), ToolTip = "Close tab (Ctrl+W)",
+            Focusable = false,
+        };
+        x.Click += (_, _) => close();
+        var tab = new TabItem { Header = new StackPanel { Orientation = Orientation.Horizontal, Children = { text, x } } };
+        tab.PreviewMouseUp += (_, e) => { if (e.ChangedButton == MouseButton.Middle) { e.Handled = true; close(); } };
+        _tabWeb[tab] = web;
+        BrowserTabs.Items.Insert(BrowserTabs.Items.IndexOf(insertAfter) + 1, tab);
+        return tab;
+    }
+
+    private static void SetTabText(TabItem? tab, string text, string tooltip)
+    {
+        if (tab?.Header is StackPanel { Children: [TextBlock tb, ..] }) tb.Text = text;
+        if (tab is not null) tab.ToolTip = tooltip;
+    }
+
+    private void UpdateTabHeaders(ItemSession s)
+    {
+        var name = ProductName(s);
+        var shortName = name.Length <= 24 ? name : name[..22].TrimEnd() + "…";
+        SetTabText(s.ReviewTab, "✎ " + shortName, "Review: " + name);
+        SetTabText(s.ProductTab, shortName, "Product page: " + name);
+    }
+
+    private void BrowserTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.OriginalSource != BrowserTabs || BrowserTabs.SelectedItem is not TabItem tab) return;
+        foreach (var (t, web) in _tabWeb) web.Visibility = t == tab ? Visibility.Visible : Visibility.Hidden;
+        ShowNavigation();
+        var session = _sessions.FirstOrDefault(s => s.ReviewTab == tab || s.ProductTab == tab);
+        if (session != _active)
+        {
+            StoreForm();
+            ShowForm(session);
+        }
+    }
+
+    /// <summary>Shows the current tab's address and back/forward state.</summary>
+    private void ShowNavigation()
+    {
+        var core = CurrentWeb.CoreWebView2;
+        AddressBox.Text = core?.Source ?? "";
+        BackButton.IsEnabled = core?.CanGoBack == true;
+        ForwardButton.IsEnabled = core?.CanGoForward == true;
+    }
+
+    private void CloseTab(TabItem? tab)
+    {
+        if (tab is null || tab == VineTab) return;
+        var s = _sessions.FirstOrDefault(x => x.ReviewTab == tab || x.ProductTab == tab);
+        if (s is null) return;
+        if (tab == s.ProductTab) CloseProduct(s); else CloseItem(s, cancel: false);
+    }
+
+    private void RemoveTab(TabItem tab)
+    {
+        if (BrowserTabs.SelectedItem == tab)
+        {
+            var i = BrowserTabs.Items.IndexOf(tab);
+            BrowserTabs.SelectedIndex = i > 0 ? i - 1 : 0;
+        }
+        BrowserTabs.Items.Remove(tab);
+        if (_tabWeb.Remove(tab, out var web))
+        {
+            _ready.Remove(web);
+            BrowserHost.Children.Remove(web);
+            web.Dispose();
+        }
+    }
+
+    private void CloseProduct(ItemSession s)
+    {
+        if (s.ProductTab is null) return;
+        RemoveTab(s.ProductTab);
+        s.ProductTab = null;
+        s.ProductWeb = null;
+    }
+
+    /// <summary>Closes an item's tabs. Returns false if the user chose to keep it open.</summary>
+    private bool CloseItem(ItemSession s, bool cancel)
+    {
+        if (s == _active) StoreForm();
+        if (s.Dirty)
+        {
+            if (cancel)
+            {
+                if (Ask($"Discard your unsaved changes to the review of \"{Short(ProductName(s))}\"?", MessageBoxButton.YesNo,
+                        MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                    return false;
+            }
+            else
+            {
+                var answer = Ask($"Save your review of \"{Short(ProductName(s))}\" before closing it?", MessageBoxButton.YesNoCancel);
+                if (answer == MessageBoxResult.Cancel) return false;
+                if (answer == MessageBoxResult.Yes) Save(s);
+            }
+        }
+        if (s == _active) { _active = null; }
+        CloseProduct(s);
+        RemoveTab(s.ReviewTab);
+        _sessions.Remove(s);
+        // Show the form for whichever tab is selected now.
+        ShowForm(_sessions.FirstOrDefault(x => x.ReviewTab == BrowserTabs.SelectedItem || x.ProductTab == BrowserTabs.SelectedItem));
+        return true;
+    }
+
+    private async Task ReadProductNameAsync(ItemSession s)
+    {
+        var core = s.ReviewWeb.CoreWebView2;
+        if (core is null || s.PageProductName is not null || AmazonPage.ReviewAsin(core.Source) != s.Asin) return;
         // The review form may render a moment after the page loads, so try a few times.
-        for (var attempt = 0; attempt < 6 && _pageProductName is null; attempt++)
+        for (var attempt = 0; attempt < 6 && s.PageProductName is null && s.ReviewWeb.CoreWebView2 is not null; attempt++)
         {
             try
             {
-                using var doc = JsonDocument.Parse(await Web.CoreWebView2.ExecuteScriptAsync(AmazonPage.ReadProductScript));
+                using var doc = JsonDocument.Parse(await core.ExecuteScriptAsync(AmazonPage.ReadProductScript));
                 if (doc.RootElement.ValueKind == JsonValueKind.Object &&
                     doc.RootElement.GetProperty("productName").GetString() is { Length: > 0 } name)
-                    _pageProductName = name;
+                    s.PageProductName = name;
             }
-            catch (Exception ex) when (ex is JsonException or InvalidOperationException or COMException) { }
-            if (_pageProductName is null) await Task.Delay(700);
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException or COMException or ObjectDisposedException) { }
+            if (s.PageProductName is null) await Task.Delay(700);
         }
-        if (_target?.Item is null && _pageProductName is not null) ProductText.Text = _pageProductName;
+        if (s.PageProductName is null || !_sessions.Contains(s)) return;
+        UpdateTabHeaders(s);
+        if (s == _active) ProductText.Text = ProductName(s);
     }
 
-    private void Back_Click(object sender, RoutedEventArgs e) { if (Web.CoreWebView2?.CanGoBack == true) Web.CoreWebView2.GoBack(); }
-    private void Forward_Click(object sender, RoutedEventArgs e) { if (Web.CoreWebView2?.CanGoForward == true) Web.CoreWebView2.GoForward(); }
-    private void Reload_Click(object sender, RoutedEventArgs e) => Web.CoreWebView2?.Reload();
-    private void VineHome_Click(object sender, RoutedEventArgs e) => Navigate(AmazonPage.VineReviewsUrl);
+    private void Back_Click(object sender, RoutedEventArgs e) { if (CurrentWeb.CoreWebView2?.CanGoBack == true) CurrentWeb.CoreWebView2.GoBack(); }
+    private void Forward_Click(object sender, RoutedEventArgs e) { if (CurrentWeb.CoreWebView2?.CanGoForward == true) CurrentWeb.CoreWebView2.GoForward(); }
+    private void Reload_Click(object sender, RoutedEventArgs e) => CurrentWeb.CoreWebView2?.Reload();
 
     private void AddressBox_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter) return;
         var text = AddressBox.Text.Trim();
         if (!text.Contains("://")) text = "https://" + text;
-        if (Uri.TryCreate(text, UriKind.Absolute, out var uri)) Navigate(uri.ToString());
+        if (Uri.TryCreate(text, UriKind.Absolute, out var uri)) Route(uri.ToString(), CurrentWeb);
+    }
+
+    private void ShowProduct_Click(object sender, RoutedEventArgs e)
+    {
+        if (_active is null) return;
+        ProductBrowser(_active, AmazonPage.ProductUrl(_active.Asin));
+        BrowserTabs.SelectedItem = _active.ProductTab;
     }
 
     // ------------------------------------------------------------ form
 
-    private void ShowTarget(ReviewTarget? target)
+    /// <summary>Copies what's in the form into the active item (before switching items).</summary>
+    private void StoreForm()
     {
-        _target = target;
-        _loading = true;
-        var existing = target?.Existing;
-        Stars.Value = existing?.Stars;
-        TitleBox.Text = existing?.Title ?? "";
-        BodyBox.Text = existing?.Body ?? "";
-        _loading = false;
-        _dirty = false;
+        if (_active is null) return;
+        _active.Stars = Stars.Value;
+        _active.Title = TitleBox.Text;
+        _active.Body = BodyBox.Text;
+        _active.Status = StatusText.Text;
+    }
 
-        var enabled = target is not null;
-        FillButton.IsEnabled = SaveButton.IsEnabled = Stars.IsEnabled = TitleBox.IsEnabled = BodyBox.IsEnabled = enabled;
-        StatusText.Text = "";
-        if (target is null)
+    private void ShowForm(ItemSession? s)
+    {
+        _active = s;
+        _loading = true;
+        Stars.Value = s?.Stars;
+        TitleBox.Text = s?.Title ?? "";
+        BodyBox.Text = s?.Body ?? "";
+        StatusText.Text = s?.Status ?? "";
+        _loading = false;
+
+        foreach (var c in new UIElement[] { FillButton, SaveButton, CopyButton, CancelButton, Stars, TitleBox, BodyBox })
+            c.IsEnabled = s is not null;
+        ProductLinkText.Visibility = s is null ? Visibility.Collapsed : Visibility.Visible;
+        if (s is null)
         {
-            ProductText.Text = "Open an item's review page on Amazon to start.";
-            MatchText.Text = "Use \"Vine reviews\" above, or the \"Write review\" button on the Items & Reviews tab.";
+            ProductText.Text = _sessions.Count == 0 ? "Pick an item to review" : "Pick a tab to work on";
+            MatchText.Text = _sessions.Count == 0
+                ? "Click an item's review button (or its product link) in the Vine Reviews list. It opens in its own tabs here."
+                : "Your open items keep their text. Choose one of their tabs above to carry on.";
         }
         else
         {
-            ProductText.Text = ProductName();
+            ProductText.Text = ProductName(s);
             ProductText.ToolTip = ProductText.Text;
-            MatchText.Text = (target.Item, existing) switch
-            {
-                ({ } i, { Body.Length: > 0 } r) =>
-                    $"Ordered {i.OrderDate:MM/dd/yyyy} · {target.Asin}. You saved a review{(r.ReviewDate is { } d ? $" on {d:MM/dd/yyyy}" : "")}; it's loaded below so you can rework it.",
-                ({ } i, not null) => $"Ordered {i.OrderDate:MM/dd/yyyy} · {target.Asin}. Marked as reviewed earlier, with no saved text.",
-                ({ } i, null) => $"Ordered {i.OrderDate:MM/dd/yyyy} · {target.Asin} · {i.EstimatedTaxValue:C} ETV",
-                (null, not null) => $"{target.Asin} isn't in your imported Amazon reports yet. Your saved review is loaded; it will be matched to the order after your next import.",
-                (null, null) => $"{target.Asin} isn't in your imported Amazon reports yet. That's normal for new items: the review is saved now and matched to its order after your next import.",
-            };
+            MatchText.Text = Describe(s.Target);
         }
         UpdateCounts();
     }
 
-    private string ProductName()
+    private static string Describe(ReviewTarget target) => (target.Item, target.Existing) switch
     {
-        if (_target is null) return "";
-        if (_target.Item is not null) return _target.Item.ProductName;
-        if (_pageProductName is not null) return _pageProductName;
-        return string.IsNullOrEmpty(_target.Existing?.ProductName) ? $"Item {_target.Asin}" : _target.Existing.ProductName;
+        ({ } i, { Body.Length: > 0 } r) =>
+            $"Ordered {i.OrderDate:MM/dd/yyyy} · {target.Asin}. You saved a review{(r.ReviewDate is { } d ? $" on {d:MM/dd/yyyy}" : "")}; it's loaded below so you can rework it.",
+        ({ } i, not null) => $"Ordered {i.OrderDate:MM/dd/yyyy} · {target.Asin}. Marked as reviewed earlier, with no saved text.",
+        ({ } i, null) => $"Ordered {i.OrderDate:MM/dd/yyyy} · {target.Asin} · {i.EstimatedTaxValue:C} ETV",
+        (null, not null) => $"{target.Asin} isn't in your imported Amazon reports yet. Your saved review is loaded; it will be matched to the order after your next import.",
+        (null, null) => $"{target.Asin} isn't in your imported Amazon reports yet. That's normal for new items: the review is saved now and matched to its order after your next import.",
+    };
+
+    private static string ProductName(ItemSession s)
+    {
+        if (s.Target.Item is not null) return s.Target.Item.ProductName;
+        if (s.PageProductName is not null) return s.PageProductName;
+        return string.IsNullOrEmpty(s.Target.Existing?.ProductName) ? $"Item {s.Asin}" : s.Target.Existing.ProductName;
     }
 
     private void Field_Changed(object sender, RoutedEventArgs e) => MarkDirty();
 
     private void MarkDirty()
     {
-        if (_loading) return;
-        _dirty = true;
+        if (_loading || _active is null) return;
+        _active.Dirty = true;
         UpdateCounts();
     }
 
@@ -203,39 +446,40 @@ public partial class ReviewWindow : Window
         BodyCount.Text = $"{words} words · {BodyBox.Text.Length} characters";
     }
 
-    private void SaveCurrent()
+    private void Save(ItemSession s)
     {
-        if (_target is null) return;
+        if (s == _active) StoreForm();
         _db.SaveReview(new Review
         {
-            OrderNumber = _target.Item?.OrderNumber,
-            Asin = _target.Asin,
-            ProductName = _target.Item?.ProductName ?? _pageProductName ?? _target.Existing?.ProductName ?? "",
+            OrderNumber = s.Target.Item?.OrderNumber,
+            Asin = s.Asin,
+            ProductName = s.Target.Item?.ProductName ?? s.PageProductName ?? s.Target.Existing?.ProductName ?? "",
             ReviewDate = DateOnly.FromDateTime(DateTime.Today),
-            Stars = Stars.Value,
-            Title = TitleBox.Text.Trim(),
-            Body = BodyBox.Text.Trim(),
+            Stars = s.Stars,
+            Title = s.Title.Trim(),
+            Body = s.Body.Trim(),
             Source = "app",
         });
-        _dirty = false;
-        _target = _db.FindReviewTarget(_target.Asin);
+        s.Dirty = false;
+        s.Target = _db.FindReviewTarget(s.Asin);
         _changed();
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
-        if (_target is null) return;
-        SaveCurrent();
+        if (_active is null) return;
+        Save(_active);
         StatusText.Text = "Saved. Nothing was filled in on Amazon.";
     }
 
     private async void Fill_Click(object sender, RoutedEventArgs e)
     {
-        if (_target is null || !FillButton.IsEnabled) return;
-        var core = Web.CoreWebView2;
-        if (core is null || AmazonPage.ReviewAsin(core.Source) != _target.Asin)
+        if (_active is not { } s || !FillButton.IsEnabled) return;
+        var core = s.ReviewWeb.CoreWebView2;
+        if (core is null || AmazonPage.ReviewAsin(core.Source) != s.Asin)
         {
-            StatusText.Text = "The browser isn't showing this item's review page any more. Go back to it, then try again.";
+            StatusText.Text = "This item's Review tab isn't showing its review page any more. Go back to it, then try again.";
+            BrowserTabs.SelectedItem = s.ReviewTab;
             return;
         }
         var missing = new List<string>();
@@ -243,21 +487,21 @@ public partial class ReviewWindow : Window
         if (TitleBox.Text.Trim().Length == 0) missing.Add("a title");
         if (BodyBox.Text.Trim().Length == 0) missing.Add("review text");
         if (missing.Count > 0 &&
-            MessageBox.Show(this, $"This review has no {string.Join(" or ", missing)}. Save and fill anyway?", "Rolling Vine Stats",
-                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            Ask($"This review has no {string.Join(" or ", missing)}. Save and fill anyway?", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
             return;
 
-        SaveCurrent();
+        Save(s);
+        BrowserTabs.SelectedItem = s.ReviewTab;
         FillButton.IsEnabled = false;
         try
         {
-            var json = await core.ExecuteScriptAsync(AmazonPage.FillScript(Stars.Value, TitleBox.Text.Trim(), BodyBox.Text.Trim()));
+            var json = await core.ExecuteScriptAsync(AmazonPage.FillScript(s.Stars, s.Title.Trim(), s.Body.Trim()));
             using var doc = JsonDocument.Parse(json);
             var r = doc.RootElement;
             if (r.ValueKind != JsonValueKind.Object) throw new JsonException("no result");
             var notes = r.GetProperty("notes").EnumerateArray().Select(n => n.GetString()).ToList();
             StatusText.Text = notes.Count == 0
-                ? "Saved and filled in. Add any photos or videos on Amazon's page, check it over, then click Submit there."
+                ? "Saved and filled in. Add any photos or videos on Amazon's page, check it over, then click Submit there. Cancel closes this item's tabs when you're done."
                 : "Saved, but part of Amazon's form couldn't be filled: " + string.Join(" ", notes) +
                   " Use Copy to paste it in yourself, and please save the page details (link below) so this can be fixed.";
         }
@@ -267,7 +511,7 @@ public partial class ReviewWindow : Window
         }
         finally
         {
-            FillButton.IsEnabled = true;
+            FillButton.IsEnabled = _active is not null;
         }
     }
 
@@ -280,12 +524,24 @@ public partial class ReviewWindow : Window
         StatusText.Text = "Copied to the clipboard.";
     }
 
+    /// <summary>Closes the current item's tabs and returns to a refreshed Vine Reviews list.</summary>
+    private void Cancel_Click(object sender, RoutedEventArgs e)
+    {
+        if (_active is not { } s || !CloseItem(s, cancel: true)) return;
+        BrowserTabs.SelectedItem = VineTab;
+        VineWeb.CoreWebView2?.Reload();
+    }
+
     private async void Diagnose_Click(object sender, RoutedEventArgs e)
     {
-        if (Web.CoreWebView2 is null) return;
+        if (_active?.ReviewWeb.CoreWebView2 is not { } core)
+        {
+            StatusText.Text = "Open the item's Review tab first, then save the page details.";
+            return;
+        }
         try
         {
-            var json = await Web.CoreWebView2.ExecuteScriptAsync(AmazonPage.DiagnoseScript);
+            var json = await core.ExecuteScriptAsync(AmazonPage.DiagnoseScript);
             using var doc = JsonDocument.Parse(json);
             var folder = Path.Combine(_db.Paths.DataFolder, "Troubleshooting");
             Directory.CreateDirectory(folder);
@@ -301,15 +557,20 @@ public partial class ReviewWindow : Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        if (_dirty && _target is not null)
+        StoreForm();
+        var unsaved = _sessions.Where(s => s.Dirty).ToList();
+        if (unsaved.Count > 0)
         {
-            var answer = MessageBox.Show(this, $"Save your review of \"{Short(ProductName())}\" before closing?", "Rolling Vine Stats",
-                MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            var what = unsaved.Count == 1 ? $"your review of \"{Short(ProductName(unsaved[0]))}\"" : $"your {unsaved.Count} unsaved reviews";
+            var answer = Ask($"Save {what} before closing?", MessageBoxButton.YesNoCancel);
             if (answer == MessageBoxResult.Cancel) { e.Cancel = true; return; }
-            if (answer == MessageBoxResult.Yes) SaveCurrent();
+            if (answer == MessageBoxResult.Yes) foreach (var s in unsaved) Save(s);
         }
         base.OnClosing(e);
     }
+
+    private MessageBoxResult Ask(string text, MessageBoxButton buttons, MessageBoxImage icon = MessageBoxImage.Question) =>
+        MessageBox.Show(this, text, "Rolling Vine Stats", buttons, icon);
 
     private static string Short(string s) => s.Length <= 60 ? s : s[..57] + "…";
 }

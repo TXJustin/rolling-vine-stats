@@ -15,6 +15,19 @@ internal static partial class AmazonPage
     public static string ReviewUrl(string asin) =>
         $"https://www.amazon.com/review/create-review?encoding=UTF&channel=vine-portal&asin={Uri.EscapeDataString(asin)}";
 
+    public static string ProductUrl(string asin) => $"https://www.amazon.com/dp/{Uri.EscapeDataString(asin)}";
+
+    [GeneratedRegex(@"/(?:dp|gp/product)/([A-Z0-9]{10})", RegexOptions.IgnoreCase)]
+    private static partial Regex ProductPath();
+
+    /// <summary>The ASIN when <paramref name="url"/> is an Amazon product page, otherwise null.</summary>
+    public static string? ProductAsin(string? url)
+    {
+        if (url is null) return null;
+        var m = ProductPath().Match(url);
+        return m.Success ? m.Groups[1].Value.ToUpperInvariant() : null;
+    }
+
     [GeneratedRegex(@"[?&]asin=([A-Z0-9]{10})", RegexOptions.IgnoreCase)]
     private static partial Regex AsinParam();
 

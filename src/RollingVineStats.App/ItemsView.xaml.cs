@@ -69,7 +69,12 @@ public partial class ItemsView : UserControl
         }
     }
 
-    public void Init(Database db, Action changed) { _db = db; _changed = changed; }
+    public void Init(Database db, Action changed)
+    {
+        _db = db;
+        _changed = changed;
+        SpellingMenu.Attach(db.Paths.DataFolder, TitleBox, BodyBox);
+    }
 
     // ------------------------------------------------------------ list
 

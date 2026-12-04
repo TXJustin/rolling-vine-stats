@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         xmlns:local="clr-namespace:RollingVineStats.App"
-        Title="Rolling Vine Stats · Write a review" Height="900" Width="1500" MinWidth="1000" MinHeight="600"
+        Title="Rolling Vine Stats · Write reviews" Height="900" Width="1500" MinWidth="1000" MinHeight="600"
         WindowStartupLocation="CenterScreen">
     <Grid>
         <Grid.ColumnDefinitions>
@@ -17,13 +17,17 @@
             <DockPanel DockPanel.Dock="Top" Margin="8,8,8,6">
                 <Button x:Name="BackButton" Content="←" Click="Back_Click" Width="36" ToolTip="Back" />
                 <Button x:Name="ForwardButton" Content="→" Click="Forward_Click" Width="36" Margin="4,0,0,0" ToolTip="Forward" />
-                <Button Content="⟳" Click="Reload_Click" Width="36" Margin="4,0,0,0" ToolTip="Reload" />
-                <Button Content="Vine reviews" Click="VineHome_Click" Padding="10,4" Margin="4,0,8,0"
-                        ToolTip="Your Vine reviews page (items waiting for a review)" />
+                <Button Content="⟳" Click="Reload_Click" Width="36" Margin="4,0,8,0" ToolTip="Reload" />
                 <TextBox x:Name="AddressBox" VerticalContentAlignment="Center" KeyDown="AddressBox_KeyDown" />
             </DockPanel>
-            <Grid>
-                <wv2:WebView2 x:Name="Web" />
+            <!-- The tab strip only chooses which browser is visible: every browser stays loaded
+                 underneath so pages load in the background and keep their place. -->
+            <TabControl x:Name="BrowserTabs" DockPanel.Dock="Top" SelectionChanged="BrowserTabs_SelectionChanged"
+                        Margin="8,0,0,0" BorderThickness="0" Padding="0">
+                <TabItem x:Name="VineTab" Header="Vine Reviews" ToolTip="Your Vine items waiting for a review" />
+            </TabControl>
+            <Grid x:Name="BrowserHost">
+                <wv2:WebView2 x:Name="VineWeb" />
                 <TextBlock x:Name="BrowserMessage" Margin="24" TextWrapping="Wrap" FontSize="14" Visibility="Collapsed" />
             </Grid>
         </DockPanel>
@@ -31,12 +35,15 @@
         <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent" />
 
         <!-- Review form -->
-        <DockPanel Grid.Column="2" Margin="8,10,14,12">
-            <StackPanel DockPanel.Dock="Top">
+        <Grid Grid.Column="2" Margin="8,10,14,12">
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <StackPanel Grid.Row="0">
                 <TextBlock x:Name="ProductText" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"
-                           MaxHeight="64" TextTrimming="CharacterEllipsis"
-                           Text="Open an item's review page on Amazon to start." />
+                           MaxHeight="64" TextTrimming="CharacterEllipsis" />
                 <TextBlock x:Name="MatchText" Margin="0,4,0,0" Opacity="0.75" TextWrapping="Wrap" />
+                <TextBlock x:Name="ProductLinkText" Margin="0,4,0,0">
+                    <Hyperlink Click="ShowProduct_Click">Show product page</Hyperlink>
+                </TextBlock>
 
                 <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
                     <TextBlock Text="Stars" VerticalAlignment="Center" Width="54" />
@@ -47,31 +54,31 @@
                     <TextBlock Text="Title" />
                     <TextBlock x:Name="TitleCount" DockPanel.Dock="Right" HorizontalAlignment="Right" Opacity="0.6" />
                 </DockPanel>
-                <TextBox x:Name="TitleBox" TextChanged="Field_Changed" SpellCheck.IsEnabled="True" />
+                <TextBox x:Name="TitleBox" TextChanged="Field_Changed" />
                 <DockPanel Margin="0,10,0,4">
                     <TextBlock Text="Review" />
                     <TextBlock x:Name="BodyCount" DockPanel.Dock="Right" HorizontalAlignment="Right" Opacity="0.6" />
                 </DockPanel>
             </StackPanel>
-
-            <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <TextBox Grid.Row="1" x:Name="BodyBox" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                     VerticalContentAlignment="Top" TextChanged="Field_Changed" />
+            <StackPanel Grid.Row="2" Margin="0,10,0,0">
                 <StackPanel Orientation="Horizontal">
-                    <Button x:Name="FillButton" Content="Save &amp; fill Amazon form" Click="Fill_Click" Padding="16,7" FontWeight="SemiBold"
+                    <Button x:Name="FillButton" Content="Save &amp; fill Amazon form" Click="Fill_Click" Padding="14,7" FontWeight="SemiBold"
                             ToolTip="Saves your review here, then puts the stars, title and text into Amazon's form (Ctrl+Enter)" />
-                    <Button x:Name="SaveButton" Content="Save only" Click="Save_Click" Padding="12,7" Margin="8,0,0,0" />
-                    <Button Content="Copy" Click="Copy_Click" Padding="12,7" Margin="8,0,0,0" ToolTip="Copy title and review to the clipboard" />
+                    <Button x:Name="SaveButton" Content="Save only" Click="Save_Click" Padding="10,7" Margin="8,0,0,0" />
+                    <Button x:Name="CopyButton" Content="Copy" Click="Copy_Click" Padding="10,7" Margin="8,0,0,0" ToolTip="Copy title and review to the clipboard" />
+                    <Button x:Name="CancelButton" Content="Cancel" Click="Cancel_Click" Padding="10,7" Margin="8,0,0,0"
+                            ToolTip="Close this item's tabs and go back to the Vine Reviews list" />
                 </StackPanel>
                 <TextBlock x:Name="StatusText" Margin="0,8,0,0" TextWrapping="Wrap" />
                 <TextBlock Margin="0,10,0,0" FontSize="12" Opacity="0.7" TextWrapping="Wrap">
                     After filling, add any photos or videos on Amazon's page and click Amazon's Submit button yourself.
-                    If the form doesn't fill correctly,
+                    Close a tab with its ✕, a middle-click or Ctrl+W. If the form doesn't fill correctly,
                     <Hyperlink Click="Diagnose_Click">save the page details</Hyperlink>
                     so it can be fixed.
                 </TextBlock>
             </StackPanel>
-
-            <TextBox x:Name="BodyBox" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
-                     VerticalContentAlignment="Top" TextChanged="Field_Changed" SpellCheck.IsEnabled="True" />
-        </DockPanel>
+        </Grid>
     </Grid>
 </Window>
