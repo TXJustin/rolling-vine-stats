@@ -257,6 +257,17 @@ public partial class ItemsView : UserControl
         _changed();
     }
 
+    private void WriteOnAmazon_Click(object sender, RoutedEventArgs e)
+    {
+        if (_current is null) return;
+        if (_dirty && Ask("Save your changes here first?", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+        {
+            SaveCurrent();
+            _changed();
+        }
+        ReviewWindow.Open(_db, _changed, _current.Item.Asin);
+    }
+
     private void ProductLink_Click(object sender, RoutedEventArgs e)
     {
         if (_current is null) return;

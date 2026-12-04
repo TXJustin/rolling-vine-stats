@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Text;
 using System.Windows;
 using Microsoft.Win32;
@@ -70,6 +70,8 @@ public partial class MainWindow : Window
         }
         RefreshAll();
     }
+
+    private void WriteReview_Click(object sender, RoutedEventArgs e) => ReviewWindow.Open(_db, RefreshAll, null);
 
     private void OpenFolder_Click(object sender, RoutedEventArgs e) =>
         Process.Start(new ProcessStartInfo("explorer.exe", $"\"{_db.Paths.DataFolder}\"") { UseShellExecute = true });

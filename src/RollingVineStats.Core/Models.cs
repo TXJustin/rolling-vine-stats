@@ -49,3 +49,6 @@ public sealed record ImportResult(int Added, int Updated, int Unchanged, int Ski
 }
 
 public sealed record ItemWithReview(Item Item, Review? Review);
+
+/// <summary>What a review of an ASIN should be attached to. <see cref="Item"/> is null when the ASIN is not in any imported report yet.</summary>
+public sealed record ReviewTarget(string Asin, Item? Item, Review? Existing);

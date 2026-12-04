@@ -74,6 +74,10 @@
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
                         <StackPanel Orientation="Horizontal">
+                            <Button Content="Write review on Amazon" Click="WriteOnAmazon_Click" Padding="12,6" Margin="0,0,0,8"
+                                    ToolTip="Open this item's Amazon review page in the review window" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
                             <Button x:Name="SaveButton" Content="Save" Click="Save_Click" Padding="18,6" IsDefault="False" />
                             <Button x:Name="RevertButton" Content="Undo changes" Click="Revert_Click" Padding="12,6" Margin="8,0,0,0" />
                             <Button Content="Copy review" Click="Copy_Click" Padding="12,6" Margin="8,0,0,0" ToolTip="Copy title and review text to the clipboard" />

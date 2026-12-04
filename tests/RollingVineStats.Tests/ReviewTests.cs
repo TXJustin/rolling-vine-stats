@@ -41,6 +41,45 @@ public class ReviewTests
     }
 
     [Fact]
+    public void Review_of_an_item_not_yet_imported_waits_then_links_on_import()
+    {
+        using var t = new TempFolder();
+        var db = Seed(t);
+        var target = db.FindReviewTarget("b0gwk2k7nj");
+        Assert.Null(target.Item);
+
+        db.SaveReview(new Review { Asin = target.Asin, ProductName = "New thing", Stars = 3, Title = "Draft", Body = "v1",
+                                   ReviewDate = new DateOnly(2026, 12, 3) });
+        db.SaveReview(new Review { Asin = target.Asin, ProductName = "New thing", Stars = 4, Title = "Final", Body = "v2",
+                                   ReviewDate = new DateOnly(2026, 12, 3) });
+        var waiting = Assert.Single(db.GetWaitingReviews());
+        Assert.Equal("Final", db.FindReviewTarget("B0GWK2K7NJ").Existing!.Title);
+
+        db.UpsertOrders(AmazonReportReader.Read(AmazonReport(t.File("new.xlsx"),
+            Order("111-0000000-0000009", "B0GWK2K7NJ", "12/01/2026", "12/02/2026", 15))).Rows);
+
+        Assert.Empty(db.GetWaitingReviews());
+        var linked = db.GetItemsWithReviews().Single(x => x.Item.Asin == "B0GWK2K7NJ");
+        Assert.True(linked.Item.IsReviewed);
+        Assert.Equal(waiting.Id, linked.Review!.Id);
+    }
+
+    [Fact]
+    public void Review_target_prefers_unreviewed_order_and_returns_existing_review_to_edit()
+    {
+        using var t = new TempFolder();
+        var db = Seed(t);
+        var item = db.GetActiveItems().Single(i => i.Asin == "B000000002");
+        Assert.Null(db.FindReviewTarget("B000000002").Existing);
+
+        db.SaveReview(new Review { OrderNumber = item.OrderNumber, Asin = item.Asin, Title = "Rejected one", Body = "x" });
+        var target = db.FindReviewTarget("B000000002");
+
+        Assert.Equal(item.OrderNumber, target.Item!.OrderNumber);
+        Assert.Equal("Rejected one", target.Existing!.Title);
+    }
+
+    [Fact]
     public void Mark_reviewed_does_not_overwrite_existing_review_and_delete_unmarks()
     {
         using var t = new TempFolder();

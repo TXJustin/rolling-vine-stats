@@ -1,4 +1,4 @@
-﻿<Window x:Class="RollingVineStats.App.MainWindow"
+<Window x:Class="RollingVineStats.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:RollingVineStats.App"
@@ -8,6 +8,8 @@
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" LastChildFill="False">
             <TextBlock Text="Rolling Vine Stats" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" />
             <Button DockPanel.Dock="Right" Content="Open data folder" Click="OpenFolder_Click" Padding="14,6" Margin="8,0,0,0" />
+            <Button DockPanel.Dock="Right" Content="Write a review…" Click="WriteReview_Click" Padding="14,6" Margin="8,0,0,0"
+                    ToolTip="Open Amazon's Vine reviews page in the review window" />
             <Button DockPanel.Dock="Right" Content="Import Amazon report…" Click="ImportAmazon_Click" Padding="14,6" />
             <TextBlock DockPanel.Dock="Right" x:Name="LastImportText" Opacity="0.65" VerticalAlignment="Center" Margin="0,0,12,0" />
         </DockPanel>

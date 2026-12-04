@@ -130,6 +130,7 @@ public sealed class Database
                 unchanged++;
             }
         }
+        LinkReviews(c, tx);
         tx.Commit();
         return new ImportResult(added, updated, unchanged, 0, warnings ?? []);
     }
@@ -184,22 +185,101 @@ public sealed class Database
             .ToList();
     }
 
-    /// <summary>Creates or updates the review for <see cref="Review.OrderNumber"/> (one review per order). Returns its id.</summary>
+    /// <summary>
+    /// Creates or updates a review (one per order). A review with no order number is for an item that is not in
+    /// an imported Amazon report yet: it is kept as "waiting" for that ASIN and matched to the order on a later import.
+    /// Returns the review's id.
+    /// </summary>
     public long SaveReview(Review r)
     {
-        if (string.IsNullOrWhiteSpace(r.OrderNumber)) throw new ArgumentException("A review must belong to an order.");
         var now = DateTime.UtcNow.ToString("O");
         using var c = Open();
-        var p = new { r.OrderNumber, r.Asin, r.ProductName, rd = D(r.ReviewDate), r.Stars, r.Title, r.Body, r.Source, now };
-        return c.ExecuteScalar<long>("""
-            INSERT INTO reviews (order_number, asin, product_name, review_date, stars, title, body,
-                                 source, external_id, created_utc, updated_utc)
-            VALUES (@OrderNumber, @Asin, @ProductName, @rd, @Stars, @Title, @Body, @Source, NULL, @now, @now)
-            ON CONFLICT(order_number) WHERE order_number IS NOT NULL DO UPDATE SET
-                review_date=excluded.review_date, stars=excluded.stars, title=excluded.title,
-                body=excluded.body, updated_utc=excluded.updated_utc
-            RETURNING id;
-            """, p);
+        using var tx = c.BeginTransaction();
+        var p = new { OrderNumber = string.IsNullOrWhiteSpace(r.OrderNumber) ? null : r.OrderNumber, r.Asin, r.ProductName,
+                      rd = D(r.ReviewDate), r.Stars, r.Title, r.Body, r.Source, now };
+        long id;
+        if (p.OrderNumber is not null)
+        {
+            id = c.ExecuteScalar<long>("""
+                INSERT INTO reviews (order_number, asin, product_name, review_date, stars, title, body,
+                                     source, external_id, created_utc, updated_utc)
+                VALUES (@OrderNumber, @Asin, @ProductName, @rd, @Stars, @Title, @Body, @Source, NULL, @now, @now)
+                ON CONFLICT(order_number) WHERE order_number IS NOT NULL DO UPDATE SET
+                    review_date=excluded.review_date, stars=excluded.stars, title=excluded.title,
+                    body=excluded.body, updated_utc=excluded.updated_utc
+                RETURNING id;
+                """, p, tx);
+        }
+        else
+        {
+            var waiting = c.ExecuteScalar<long?>(
+                "SELECT id FROM reviews WHERE order_number IS NULL AND asin=@Asin ORDER BY id LIMIT 1", p, tx);
+            if (waiting is long w)
+            {
+                c.Execute("""
+                    UPDATE reviews SET product_name=@ProductName, review_date=@rd, stars=@Stars, title=@Title,
+                        body=@Body, updated_utc=@now WHERE id=@w
+                    """, new { p.ProductName, p.rd, p.Stars, p.Title, p.Body, p.now, w }, tx);
+                id = w;
+            }
+            else
+            {
+                id = c.ExecuteScalar<long>("""
+                    INSERT INTO reviews (order_number, asin, product_name, review_date, stars, title, body,
+                                         source, external_id, created_utc, updated_utc)
+                    VALUES (NULL, @Asin, @ProductName, @rd, @Stars, @Title, @Body, @Source, NULL, @now, @now)
+                    RETURNING id;
+                    """, p, tx);
+            }
+            LinkReviews(c, tx);
+        }
+        tx.Commit();
+        return id;
+    }
+
+    /// <summary>Reviews saved for items that are not in an imported Amazon report yet.</summary>
+    public IReadOnlyList<Review> GetWaitingReviews() =>
+        GetReviews().Where(r => r.OrderNumber is null).ToList();
+
+    /// <summary>
+    /// Works out which order a review of <paramref name="asin"/> belongs to: the newest unreviewed order of that
+    /// ASIN, otherwise the newest reviewed one (to edit a review, e.g. after Amazon rejects it). Also returns
+    /// any review already saved for it, including one still waiting for its order to be imported.
+    /// </summary>
+    public ReviewTarget FindReviewTarget(string asin)
+    {
+        asin = asin.Trim().ToUpperInvariant();
+        var matches = GetItemsWithReviews().Where(x => x.Item.Asin == asin).OrderByDescending(x => x.Item.OrderDate).ToList();
+        var pick = matches.FirstOrDefault(x => x.Review is null) ?? matches.FirstOrDefault();
+        var existing = pick?.Review ?? GetWaitingReviews().FirstOrDefault(r => r.Asin == asin);
+        return new ReviewTarget(asin, pick?.Item, existing);
+    }
+
+    /// <summary>
+    /// Matches waiting reviews to a non-cancelled, not-yet-reviewed order of the same ASIN.
+    /// Prefers the most recent order placed on or before the review date, then the earliest order.
+    /// </summary>
+    private static void LinkReviews(SqliteConnection c, SqliteTransaction tx)
+    {
+        var waiting = c.Query<ReviewDto>(
+            "SELECT * FROM reviews WHERE order_number IS NULL ORDER BY review_date, id", transaction: tx).ToList();
+        foreach (var r in waiting)
+        {
+            var candidates = c.Query<(string order_number, string order_date)>("""
+                SELECT o.order_number, o.order_date FROM orders o
+                WHERE o.order_type='ORDER' AND o.asin=@asin
+                  AND NOT EXISTS (SELECT 1 FROM orders x WHERE x.order_number=o.order_number AND x.order_type='CANCELLATION')
+                  AND NOT EXISTS (SELECT 1 FROM reviews v WHERE v.order_number=o.order_number)
+                ORDER BY o.order_date
+                """, new { r.asin }, tx).ToList();
+            if (candidates.Count == 0) continue;
+            // ISO dates compare correctly as strings.
+            var before = r.review_date is null
+                ? []
+                : candidates.Where(o => string.CompareOrdinal(o.order_date, r.review_date) <= 0).ToList();
+            var pick = before.Count > 0 ? before[^1] : candidates[0];
+            c.Execute("UPDATE reviews SET order_number=@n WHERE id=@id", new { n = pick.order_number, r.id }, tx);
+        }
     }
 
     /// <summary>Marks items as reviewed without saving any review text (e.g. reviews written before using this app).</summary>
