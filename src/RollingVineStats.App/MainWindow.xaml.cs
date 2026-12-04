@@ -33,12 +33,13 @@ public partial class MainWindow : Window
 
     private readonly System.Windows.Threading.DispatcherTimer _autoTimer;
     private bool _fetching;
+    private bool _autoPaused; // set when an automatic download fails; cleared by restarting the app
     private const string LastCheckKey = "amazon_report_last_check";
 
     private async Task FetchIfDueAsync()
     {
         var hours = _db.LoadSettings().AutoReportHours;
-        if (hours <= 0 || _fetching) return;
+        if (hours <= 0 || _fetching || _autoPaused) return;
         var last = _db.GetValue(LastCheckKey) is { } v && DateTime.TryParse(v, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var t)
             ? t : DateTime.MinValue;
         if (DateTime.UtcNow - last < TimeSpan.FromHours(hours)) return;
@@ -59,9 +60,13 @@ public partial class MainWindow : Window
             var today = DateTime.Today;
             var years = today.Month == 1 ? new[] { today.Year - 1, today.Year } : new[] { today.Year };
             var outcome = await AmazonReportWindow.RunAsync(_db.Paths.DataFolder, years);
-            _db.SetValue(LastCheckKey, DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture));
 
-            if (outcome.Cancelled && outcome.Files.Count == 0) { FetchStatus.Text = "Cancelled."; return; }
+            if (outcome.Cancelled && outcome.Files.Count == 0)
+            {
+                if (automatic) _autoPaused = true;
+                FetchStatus.Text = "Cancelled." + (automatic ? PausedNote : "");
+                return;
+            }
             int added = 0, updated = 0;
             var problems = new List<string>();
             if (outcome.Problem is not null) problems.Add(outcome.Problem);
@@ -77,14 +82,32 @@ public partial class MainWindow : Window
                     problems.Add($"{System.IO.Path.GetFileName(file)}: {ex.Message}");
                 }
             }
+            var failed = outcome.Files.Count == 0 || problems.Count > 0;
+            if (outcome.Files.Count > 0 && problems.Count == 0)
+            {
+                // Only a successful check counts, so a failure is retried the next time the app starts.
+                _db.SetValue(LastCheckKey, DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+                _autoPaused = false;
+            }
+            if (failed && automatic) _autoPaused = true;
+
             FetchStatus.Text = outcome.Files.Count == 0
                 ? "Couldn't get the report: " + (problems.FirstOrDefault() ?? "unknown problem")
                 : $"Checked Amazon {DateTime.Now:h:mm tt}: " +
                   (added + updated == 0 ? "nothing new." : $"{added} new, {updated} updated.") +
                   (problems.Count > 0 ? " " + string.Join(" ", problems) : "");
-            if (!automatic && outcome.Files.Count == 0 && !outcome.Cancelled)
+            if (failed)
+            {
+                if (automatic) FetchStatus.Text += PausedNote;
                 MessageBox.Show(this, FetchStatus.Text, "Amazon report", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
             RefreshAll();
+        }
+        catch (Exception ex)
+        {
+            if (automatic) _autoPaused = true;
+            FetchStatus.Text = "Couldn't get the report: " + ex.Message + (automatic ? PausedNote : "");
+            MessageBox.Show(this, FetchStatus.Text, "Amazon report", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
@@ -92,6 +115,9 @@ public partial class MainWindow : Window
             FetchButton.IsEnabled = true;
         }
     }
+
+    private const string PausedNote =
+        "\nAutomatic downloads are paused until the app is restarted; \"Get report from Amazon\" still works.";
 
     private ImportResult ImportFile(string path, bool backup)
     {
