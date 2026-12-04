@@ -54,7 +54,7 @@
         <!-- Left navigation pane -->
         <DockPanel Margin="8,14,10,12">
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="12,0,0,18">
-                <Image Source="pack://application:,,,/RollingVineStats.App;component/Assets/AppIcon.png" Width="24" Height="24" VerticalAlignment="Center" Margin="0,0,10,0"
+                <Image Source="pack://application:,,,/RollingVineStats.App;component/Assets/AppIcon.png" Width="34" Height="34" VerticalAlignment="Center" Margin="0,0,10,0"
                        RenderOptions.BitmapScalingMode="HighQuality" />
                 <TextBlock Text="Rolling Vine Stats" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
             </StackPanel>
