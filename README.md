@@ -2,6 +2,8 @@
 
 A Windows app for Amazon Vine Voices that keeps track of your **rolling 180-day Vine statistics**: how many items you've requested, how many you've reviewed, and where your review rate stands against the Silver and Gold tier minimums. It also shows which orders roll out of the window soon and how that will change your numbers.
 
+![Rolling Vine Stats dashboard (sample data)](docs/dashboard.png)
+
 > Not affiliated with, endorsed by, or connected to Amazon. "Amazon" and "Vine" are trademarks of Amazon.com, Inc. Use at your own risk.
 
 ## Features
