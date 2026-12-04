@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         xmlns:local="clr-namespace:RollingVineStats.App"
-        Title="Rolling Vine Stats · Write reviews" Height="900" Width="1500" MinWidth="1000" MinHeight="600"
+        Title="Rolling Vine Stats · Write reviews" Icon="pack://application:,,,/RollingVineStats.App;component/Assets/AppIcon.ico" Height="900" Width="1500" MinWidth="1000" MinHeight="600"
         WindowStartupLocation="CenterScreen">
     <Grid>
         <Grid.ColumnDefinitions>
