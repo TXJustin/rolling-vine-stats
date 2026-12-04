@@ -23,7 +23,7 @@ public partial class DashboardView : UserControl
         var f = StatsCalculator.RollOff(items, today, s.WindowDays, s.RollOffDays);
 
         WindowHeading.Text = $"Current {s.WindowDays}-day window";
-        WindowSub.Text = $"Items ordered {w.FirstDay:MM/dd/yyyy} – {w.AsOf:MM/dd/yyyy}, not counting cancelled orders";
+        WindowSub.Text = $"Items ordered {w.FirstDay:MM/dd/yyyy} – {w.AsOf:MM/dd/yyyy}; cancelled orders removed from counts";
         var waiting = _db.GetWaitingReviews().Count;
         if (waiting > 0)
             WindowSub.Text += $"\n{waiting} review{(waiting == 1 ? " is" : "s are")} saved for items not in your imported Amazon reports yet. " +
