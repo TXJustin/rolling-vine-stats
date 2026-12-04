@@ -63,7 +63,12 @@
                 <TextBlock Grid.Row="2" Grid.Column="2" Text="One daily, plus one before each import" Opacity="0.65" VerticalAlignment="Center" Margin="12,0,0,0" />
             </Grid>
 
-            <StackPanel Orientation="Horizontal" Margin="0,24,0,0">
+            <TextBlock Text="Data" FontSize="18" FontWeight="SemiBold" Margin="0,24,0,4" />
+            <TextBlock x:Name="DataFolderText" TextWrapping="Wrap" Opacity="0.75" Margin="0,0,0,8" />
+            <Button Content="Open data folder" Click="OpenFolder_Click" Padding="18,6" HorizontalAlignment="Left"
+                    ToolTip="Your database, backups and saved dictionary words" />
+
+            <StackPanel Orientation="Horizontal" Margin="0,28,0,0">
                 <Button Content="Save settings" Click="Save_Click" Padding="18,6" />
                 <Button Content="Restore defaults" Click="Defaults_Click" Padding="18,6" Margin="10,0,0,0" />
                 <TextBlock x:Name="Status" VerticalAlignment="Center" Margin="14,0,0,0" />

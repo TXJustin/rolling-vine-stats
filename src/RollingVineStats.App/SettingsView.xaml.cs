@@ -16,7 +16,14 @@ public partial class SettingsView : UserControl
         IsVisibleChanged += (_, _) => { if (IsVisible) Load(_db.LoadSettings()); };
     }
 
-    public void Init(Database db, Action changed) { _db = db; _changed = changed; Load(db.LoadSettings()); }
+    public void Init(Database db, Action changed)
+    {
+        _db = db; _changed = changed; Load(db.LoadSettings());
+        DataFolderText.Text = $"Everything is kept in {db.Paths.DataFolder}: the database, daily backups and words added to the dictionary.";
+    }
+
+    private void OpenFolder_Click(object sender, RoutedEventArgs e) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{_db.Paths.DataFolder}\"") { UseShellExecute = true });
 
     private void Load(AppSettings s)
     {
