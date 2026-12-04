@@ -1,6 +1,10 @@
 # Rolling Vine Stats
 
-A Windows app for Amazon Vine Voices that keeps track of your **rolling 180-day Vine statistics**: how many items you've requested, how many you've reviewed, and where your review rate stands against the Silver and Gold tier minimums. It also shows which orders roll out of the window soon and how that will change your numbers.
+With the rolling 180 day Vine window, it occurs to me that this can catch you by surprise.  For example if you have requested 100 items, and reviewed 90 of them you have a 90% review rate.  Over the course of 3 days 5 of those reviewed items roll off.  Now you have 85 reviewed items out of 95 items, which is 89.47%.  Does that drop you out of gold?  Unknown, but I'd rather avoid the situation by knowing what my stats could look like in the future.
+
+My coding skills are weak, so AI did all the real work here.  I designed this around what I wanted and as the sole target audience, it meets my needs.  I decided to make it public in case others want to use it.  Remember, AI can make mistakes, and I can make even more, so the code is there for you to review.
+
+Windows app for Amazon Vine Voices that keeps track of your **rolling 180-day Vine statistics**: how many items you've requested, how many you've reviewed, and where your review rate stands against the Silver and Gold tier minimums. It also shows which orders roll out of the window soon and how that will change your numbers.
 
 ![Rolling Vine Stats dashboard (sample data)](docs/dashboard.png)
 
@@ -8,19 +12,19 @@ A Windows app for Amazon Vine Voices that keeps track of your **rolling 180-day 
 
 ## Features
 
-- **Dashboard:** current review rate and item counts for the last 180 days, counted by order date with cancelled orders removed. Each stat is colored by how close you are to the tier minimum.
-- **Roll-off projection:** what your numbers will look like after the orders in the next *n* days drop out of the window.
+- **Dashboard:** current review rate and item counts for the last 180 days, counted by order date with cancelled orders removed. Each stat is colored by how close you are to the tier minimum.  On the settings page you can configure the thresholds based upon your own comfort level for when the indicators color green / yellow / red.
+- **Roll-off projection:** what your numbers will look like after the orders in the next *n* days drop out of the window and shows the products for that time frame and the date they will roll off.
 - **Items & Reviews:** every Vine order in one grid, showing whether it's reviewed. You can edit the reviews you've written there.
-- **Write a review:** a built-in Amazon browser with a review editor, star picker, spell check and one tab per item. Your review text is saved locally as well.
+- **Write a review:** a built-in Amazon browser with a review editor, star picker, spell check and one tab per item. Your review text is saved locally as well.  Opens to the vine list of items to be reviewed.  Clicking the review button on the Vine Amazon pages opens the product in a tab for easy access and the form on the right side enables.  For any pictures or images, use the button from the review page itself.
 - **Automatic report download:** the app can fetch your itemized report (XLSX) from your Vine account page on a schedule you choose (every 24 hours by default; 0 turns it off). It only contacts Amazon when a check is due. If a download fails, it stops trying until you restart the app.
-- **Import by hand:** you can also download the report from Amazon yourself and import the file.
+- **Import by hand:** you can also download the report from Amazon yourself and import the file.  Use this if you are loading a previous years data.
 - Your data stays on your PC, in a single SQLite database file. Backups are made automatically before imports.
 
 ## Download and run
 
 1. Go to [**Releases**](../../releases/latest) and download `RollingVineStats.exe`.
 2. Run it. There is no installer, and you don't need to install .NET first.
-3. Windows SmartScreen may say *"Windows protected your PC"*, because the exe isn't code-signed. Click **More info → Run anyway**.
+3. Windows SmartScreen may say *"Windows protected your PC"*, because the exe isn't code-signed. If that's acceptable to you, Click **More info → Run anyway**.
 
 **Requirements:** Windows 11, 64-bit. Windows 10 should work too, but it hasn't been tested. The app uses the Microsoft Edge WebView2 runtime for its Amazon pages. It's already part of Windows 11 and most up-to-date Windows 10 PCs; if it's missing, get it from [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/).
 
