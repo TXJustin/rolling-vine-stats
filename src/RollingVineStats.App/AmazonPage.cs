@@ -17,6 +17,102 @@ internal static partial class AmazonPage
 
     public static string ProductUrl(string asin) => $"https://www.amazon.com/dp/{Uri.EscapeDataString(asin)}";
 
+    /// <summary>Vine account page; the itemized report year and format drop-downs are at the bottom.</summary>
+    public static string AccountUrl =>
+        Environment.GetEnvironmentVariable("RVS_ACCOUNT_URL") ?? "https://www.amazon.com/vine/account"; // override for testing
+
+    /// <summary>True for Amazon's sign-in, two-step verification and similar pages.</summary>
+    public static bool IsSignInPage(string? url) =>
+        url is not null && url.Contains("amazon.", StringComparison.OrdinalIgnoreCase) &&
+        (url.Contains("/ap/", StringComparison.OrdinalIgnoreCase) || url.Contains("signin", StringComparison.OrdinalIgnoreCase));
+
+    // Shared helpers for the report scripts: find the year drop-down (options that are years) and the
+    // format drop-down (an option mentioning XLSX/Excel), and fire the events a real choice would.
+    private const string ReportHelpers = """
+        const sels = () => [...document.querySelectorAll('select')];
+        const yearSel = () => sels().find(s => [...s.options].filter(o => /^\s*(19|20)\d\d\s*$/.test(o.text)).length >= 1
+                                               && ![...s.options].some(o => /xlsx|pdf/i.test(o.text)));
+        const isXlsx = o => /xlsx|excel/i.test((o.text || o.textContent || '') + ' ' + (o.value || ''));
+        const fmtSel = () => sels().find(s => [...s.options].some(isXlsx));
+        const fire = el => { el.dispatchEvent(new Event('input', { bubbles: true }));
+                             el.dispatchEvent(new Event('change', { bubbles: true })); };
+        const menuButton = sel => {
+          const box = sel.closest('.a-dropdown-container') || sel.parentElement;
+          return box && box.querySelector('.a-button-dropdown, .a-dropdown-prompt, [data-action="a-dropdown-button"], .a-button-inner, .a-button');
+        };
+        const openLinks = () => [...document.querySelectorAll(
+          '.a-popover:not(.a-popover-hidden) a, .a-popover:not(.a-popover-hidden) li, .a-dropdown-link, [role="option"]')]
+          .filter(e => e.offsetWidth || e.offsetHeight);
+        """;
+
+    /// <summary>Chooses <paramref name="year"/> in the year drop-down. Returns {found, changed, years} or {error}.</summary>
+    public static string SelectYearScript(int year) => """
+        (() => {
+        __HELPERS__
+          const ys = yearSel();
+          if (!ys) return { found: false };
+          const years = [...ys.options].map(o => o.text.trim());
+          const opt = [...ys.options].find(o => o.text.trim() === '__YEAR__');
+          if (!opt) return { found: true, error: 'no-such-year', years };
+          if (ys.value === opt.value) return { found: true, changed: false, years };
+          ys.value = opt.value; fire(ys);
+          return { found: true, changed: true, years };
+        })()
+        """.Replace("__HELPERS__", ReportHelpers).Replace("__YEAR__", year.ToString());
+
+    /// <summary>Picks XLSX in the format drop-down. Returns {url} when the option is a link, else {changed} or {error}.</summary>
+    public static string SelectXlsxScript => """
+        (() => {
+        __HELPERS__
+          const fs = fmtSel();
+          if (!fs) return { error: 'no-format-dropdown' };
+          const x = [...fs.options].find(isXlsx);
+          const v = x.value || '';
+          if (/^(https?:)?\/\//i.test(v) || v.startsWith('/')) return { url: new URL(v, location.href).href };
+          fs.value = x.value; fire(fs);
+          return { changed: true };
+        })()
+        """.Replace("__HELPERS__", ReportHelpers);
+
+    /// <summary>Second try, the way a person does it: open the drop-down (year or format) and click the entry.</summary>
+    public static string OpenMenuScript(bool format) => """
+        (() => {
+        __HELPERS__
+          const s = __FORMAT__ ? fmtSel() : yearSel();
+          const b = s && menuButton(s);
+          if (!b) return false;
+          b.click(); return true;
+        })()
+        """.Replace("__HELPERS__", ReportHelpers).Replace("__FORMAT__", format ? "true" : "false");
+
+    public static string ClickMenuEntryScript(string pattern) => """
+        (() => {
+        __HELPERS__
+          const re = new RegExp(__PATTERN__, 'i');
+          const link = openLinks().find(e => re.test((e.textContent || '').trim()));
+          if (!link) return false;
+          (link.querySelector('a') || link).click(); return true;
+        })()
+        """.Replace("__HELPERS__", ReportHelpers).Replace("__PATTERN__", JsonSerializer.Serialize(pattern));
+
+    /// <summary>Structure of the account page's drop-downs (no personal data), saved when the download can't be automated.</summary>
+    public const string AccountDiagnoseScript = """
+        (() => {
+          const pick = e => ({ tag: e.tagName.toLowerCase(), id: e.id || null, name: e.getAttribute('name'),
+            cls: String(e.className || '').slice(0, 200), dataAction: e.getAttribute('data-action'),
+            text: (e.tagName === 'SELECT' ? '' : (e.textContent || '').trim().slice(0, 60)),
+            visible: !!(e.offsetWidth || e.offsetHeight) });
+          return {
+            url: location.origin + location.pathname, pageTitle: document.title,
+            selects: [...document.querySelectorAll('select')].map(s => ({ ...pick(s),
+              options: [...s.options].map(o => ({ text: o.text.trim().slice(0, 40), value: String(o.value).slice(0, 200) })),
+              containerHtml: (s.closest('.a-dropdown-container') || s.parentElement).outerHTML.slice(0, 3000) })),
+            dropdownParts: [...document.querySelectorAll('[class*="dropdown" i], [data-action*="dropdown" i]')].slice(0, 60).map(pick),
+            popoverLinks: [...document.querySelectorAll('.a-popover a, .a-dropdown-link')].slice(0, 40).map(pick)
+          };
+        })()
+        """;
+
     [GeneratedRegex(@"/(?:dp|gp/product)/([A-Z0-9]{10})", RegexOptions.IgnoreCase)]
     private static partial Regex ProductPath();
 

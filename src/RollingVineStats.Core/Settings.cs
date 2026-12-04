@@ -17,4 +17,6 @@ public sealed record AppSettings
     public Threshold GoldPercent { get; init; } = new(90, 94);
     public Threshold GoldItemCount { get; init; } = new(80, 85);
     public int BackupsToKeep { get; init; } = 30;
+    /// <summary>Download the itemized report from Amazon when the last check is at least this many hours old; 0 turns it off.</summary>
+    public int AutoReportHours { get; init; } = 24;
 }

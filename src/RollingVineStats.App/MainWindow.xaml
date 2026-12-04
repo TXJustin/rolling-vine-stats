@@ -92,14 +92,22 @@
 
                 <Separator Margin="4,10" />
 
-                <Button Style="{StaticResource NavAction}" Click="ImportAmazon_Click"
-                        ToolTip="Add a new itemized report downloaded from Amazon's Vine account page">
+                <Button x:Name="FetchButton" Style="{StaticResource NavAction}" Click="FetchAmazon_Click"
+                        ToolTip="Download this year's itemized report from your Vine account page and import it">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE8B5;" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Margin="0,0,14,0" />
-                        <TextBlock Text="Import Amazon report…" FontSize="14" VerticalAlignment="Center" />
+                        <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Margin="0,0,14,0" />
+                        <TextBlock Text="Get report from Amazon" FontSize="14" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
-                <TextBlock x:Name="LastImportText" FontSize="12" Opacity="0.65" TextWrapping="Wrap" Margin="42,0,8,6" />
+                <Button Style="{StaticResource NavAction}" Click="ImportAmazon_Click"
+                        ToolTip="Import an itemized report (.xlsx) you downloaded yourself">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE8B5;" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Margin="0,0,14,0" />
+                        <TextBlock Text="Import report file…" FontSize="14" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <TextBlock x:Name="LastImportText" FontSize="12" Opacity="0.65" TextWrapping="Wrap" Margin="42,0,8,0" />
+                <TextBlock x:Name="FetchStatus" FontSize="12" Opacity="0.85" TextWrapping="Wrap" Margin="42,2,8,6" />
                 <Button Style="{StaticResource NavAction}" Click="WriteReview_Click"
                         ToolTip="Open Amazon's Vine reviews page in the review window">
                     <StackPanel Orientation="Horizontal">

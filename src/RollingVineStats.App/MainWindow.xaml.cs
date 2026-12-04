@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Windows;
 using Microsoft.Win32;
@@ -18,6 +19,85 @@ public partial class MainWindow : Window
         SettingsPage.Init(db, RefreshAll);
         RefreshAll();
         TopNav.SelectedIndex = 0;
+
+        // Automatic report download: shortly after start-up, then checked every 15 minutes while the app is open.
+        _autoTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(15) };
+        _autoTimer.Tick += async (_, _) => await FetchIfDueAsync();
+        Loaded += async (_, _) =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(3));
+            await FetchIfDueAsync();
+            _autoTimer.Start();
+        };
+    }
+
+    private readonly System.Windows.Threading.DispatcherTimer _autoTimer;
+    private bool _fetching;
+    private const string LastCheckKey = "amazon_report_last_check";
+
+    private async Task FetchIfDueAsync()
+    {
+        var hours = _db.LoadSettings().AutoReportHours;
+        if (hours <= 0 || _fetching) return;
+        var last = _db.GetValue(LastCheckKey) is { } v && DateTime.TryParse(v, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var t)
+            ? t : DateTime.MinValue;
+        if (DateTime.UtcNow - last < TimeSpan.FromHours(hours)) return;
+        await FetchAsync(automatic: true);
+    }
+
+    private async void FetchAmazon_Click(object sender, RoutedEventArgs e) => await FetchAsync(automatic: false);
+
+    /// <summary>Downloads this year's report (and last year's during January, to catch late changes) and imports it.</summary>
+    private async Task FetchAsync(bool automatic)
+    {
+        if (_fetching) return;
+        _fetching = true;
+        FetchButton.IsEnabled = false;
+        FetchStatus.Text = "Getting the report from Amazon…";
+        try
+        {
+            var today = DateTime.Today;
+            var years = today.Month == 1 ? new[] { today.Year - 1, today.Year } : new[] { today.Year };
+            var outcome = await AmazonReportWindow.RunAsync(_db.Paths.DataFolder, years);
+            _db.SetValue(LastCheckKey, DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+
+            if (outcome.Cancelled && outcome.Files.Count == 0) { FetchStatus.Text = "Cancelled."; return; }
+            int added = 0, updated = 0;
+            var problems = new List<string>();
+            if (outcome.Problem is not null) problems.Add(outcome.Problem);
+            foreach (var file in outcome.Files)
+            {
+                try
+                {
+                    var r = ImportFile(file, backup: !automatic);
+                    added += r.Added; updated += r.Updated;
+                }
+                catch (Exception ex) when (ex is ImportException or System.IO.IOException)
+                {
+                    problems.Add($"{System.IO.Path.GetFileName(file)}: {ex.Message}");
+                }
+            }
+            FetchStatus.Text = outcome.Files.Count == 0
+                ? "Couldn't get the report: " + (problems.FirstOrDefault() ?? "unknown problem")
+                : $"Checked Amazon {DateTime.Now:h:mm tt}: " +
+                  (added + updated == 0 ? "nothing new." : $"{added} new, {updated} updated.") +
+                  (problems.Count > 0 ? " " + string.Join(" ", problems) : "");
+            if (!automatic && outcome.Files.Count == 0 && !outcome.Cancelled)
+                MessageBox.Show(this, FetchStatus.Text, "Amazon report", MessageBoxButton.OK, MessageBoxImage.Warning);
+            RefreshAll();
+        }
+        finally
+        {
+            _fetching = false;
+            FetchButton.IsEnabled = true;
+        }
+    }
+
+    private ImportResult ImportFile(string path, bool backup)
+    {
+        var (rows, warnings) = AmazonReportReader.Read(path);
+        if (backup) _db.Backup("before-import", _db.LoadSettings().BackupsToKeep);
+        return _db.UpsertOrders(rows, warnings);
     }
 
     private bool _navigating;
@@ -74,9 +154,7 @@ public partial class MainWindow : Window
         if (dlg.ShowDialog(this) != true) return;
         try
         {
-            var (rows, warnings) = AmazonReportReader.Read(dlg.FileName);
-            _db.Backup("before-import", _db.LoadSettings().BackupsToKeep);
-            var result = _db.UpsertOrders(rows, warnings);
+            var result = ImportFile(dlg.FileName, backup: true);
             var msg = new StringBuilder("Import finished: " + result);
             if (result.Warnings.Count > 0)
             {

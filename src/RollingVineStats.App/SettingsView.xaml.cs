@@ -19,7 +19,7 @@ public partial class SettingsView : UserControl
     public void Init(Database db, Action changed)
     {
         _db = db; _changed = changed; Load(db.LoadSettings());
-        DataFolderText.Text = $"Everything is kept in {db.Paths.DataFolder}: the database, daily backups and words added to the dictionary.";
+        DataFolderText.Text = $"Everything is kept in {db.Paths.DataFolder}: the database, daily backups, downloaded Amazon reports and words added to the dictionary.";
     }
 
     private void OpenFolder_Click(object sender, RoutedEventArgs e) =>
@@ -33,6 +33,7 @@ public partial class SettingsView : UserControl
         WindowDays.Text = s.WindowDays.ToString();
         RollOffDays.Text = s.RollOffDays.ToString();
         BackupsToKeep.Text = s.BackupsToKeep.ToString();
+        AutoReportHours.Text = s.AutoReportHours.ToString();
         Status.Text = "";
     }
 
@@ -67,6 +68,7 @@ public partial class SettingsView : UserControl
             WindowDays = I("Rolling window", WindowDays, 1, 730),
             RollOffDays = I("Rolling off days", RollOffDays, 1, 180),
             BackupsToKeep = I("Backups to keep", BackupsToKeep, 1, 365),
+            AutoReportHours = I("Download every (hours)", AutoReportHours, 0, 720),
         };
         if (errors.Count > 0)
         {

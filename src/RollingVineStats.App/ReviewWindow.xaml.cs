@@ -93,12 +93,8 @@ public partial class ReviewWindow : Window
     {
         try
         {
-            // Browser profile (Amazon sign-in, cookies) lives in local app data, not the synced Documents folder.
-            // All tabs share it, so one sign-in covers everything.
-            var profile = Environment.GetEnvironmentVariable("RVS_BROWSER_PROFILE") // separate profile for testing
-                          ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                                 "Rolling Vine Stats", "Browser");
-            _env = await CoreWebView2Environment.CreateAsync(null, profile);
+            // All tabs (and the report download) share one browser profile, so one sign-in covers everything.
+            _env = await BrowserProfile.EnvironmentAsync();
             var ready = InitWebAsync(VineWeb, Kind.Vine, null);
             _ready[VineWeb] = ready;
             await ready;

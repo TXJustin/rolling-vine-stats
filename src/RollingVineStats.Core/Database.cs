@@ -326,6 +326,20 @@ public sealed class Database
             new { v = JsonSerializer.Serialize(s) });
     }
 
+    /// <summary>A small named value kept in the settings table (for example when Amazon was last checked).</summary>
+    public string? GetValue(string key)
+    {
+        using var c = Open();
+        return c.ExecuteScalar<string?>("SELECT value FROM settings WHERE key=@key", new { key });
+    }
+
+    public void SetValue(string key, string value)
+    {
+        using var c = Open();
+        c.Execute("INSERT INTO settings(key,value) VALUES(@key,@value) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            new { key, value });
+    }
+
     // ---------------------------------------------------------------- backups
 
     /// <summary>Copies the database into the Backups folder using SQLite's online backup, then prunes old copies.</summary>
