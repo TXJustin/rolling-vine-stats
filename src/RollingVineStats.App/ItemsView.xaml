@@ -33,7 +33,7 @@
                   GridLinesVisibility="Horizontal">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Ordered" Binding="{Binding OrderDate, StringFormat=MM/dd/yyyy}" SortMemberPath="OrderDate" Width="92" />
-                <DataGridTextColumn Header="✓" Binding="{Binding ReviewedMark}" Width="34" />
+                <DataGridTextColumn Header="Reviewed" Binding="{Binding ReviewedMark}" Width="Auto" />
                 <DataGridTextColumn Header="Product" Binding="{Binding Product}" Width="*" />
                 <DataGridTextColumn Header="Stars" Binding="{Binding StarsText}" SortMemberPath="Stars" Width="80" />
                 <DataGridTextColumn Header="ETV" Binding="{Binding Etv, StringFormat=C}" SortMemberPath="Etv" Width="76" />
