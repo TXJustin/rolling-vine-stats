@@ -47,3 +47,5 @@ public sealed record ImportResult(int Added, int Updated, int Unchanged, int Ski
         $"{Added} added, {Updated} updated, {Unchanged} already up to date" +
         (Skipped > 0 ? $", {Skipped} skipped" : "");
 }
+
+public sealed record ItemWithReview(Item Item, Review? Review);

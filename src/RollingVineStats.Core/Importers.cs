@@ -1,8 +1,6 @@
 using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
 using ClosedXML.Excel;
-using Microsoft.VisualBasic.FileIO;
 
 namespace RollingVineStats.Core;
 
@@ -112,68 +110,5 @@ public static partial class AmazonReportReader
         if (s.Length == 0) return 0m;
         return decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out var v)
             ? v : throw new FormatException($"unreadable value \"{s}\"");
-    }
-}
-
-/// <summary>Reads a CSV export of the Data Blaze "Reviews" table used with the old Text Blaze snippet.</summary>
-public static class DataBlazeReader
-{
-    public static (List<Review> Reviews, List<string> Warnings) Read(string path)
-    {
-        var reviews = new List<Review>();
-        var warnings = new List<string>();
-        using var parser = new TextFieldParser(path, Encoding.UTF8)
-        {
-            TextFieldType = FieldType.Delimited,
-            HasFieldsEnclosedInQuotes = true,
-            TrimWhiteSpace = false,
-        };
-        parser.SetDelimiters(",");
-        var header = parser.ReadFields() ?? throw new ImportException("The CSV file is empty.");
-        var col = header.Select((h, i) => (h: h.Trim().TrimStart('﻿'), i))
-            .ToDictionary(x => x.h, x => x.i, StringComparer.OrdinalIgnoreCase);
-        foreach (var required in new[] { "ASIN", "Review" })
-            if (!col.ContainsKey(required))
-                throw new ImportException($"This doesn't look like a Data Blaze review export (no \"{required}\" column).");
-
-        while (!parser.EndOfData)
-        {
-            var line = parser.LineNumber;
-            var f = parser.ReadFields();
-            if (f is null) continue;
-            string Get(string name) => col.TryGetValue(name, out var i) && i < f.Length ? f[i].Trim() : "";
-
-            var asin = Get("ASIN").ToUpperInvariant();
-            if (asin.Length == 0)
-            {
-                if (f.Skip(1).Any(v => v.Trim().Length > 0))
-                    warnings.Add($"Line {line}: review has no ASIN and was skipped.");
-                continue;
-            }
-            DateOnly? date = null;
-            if (Get("Date") is { Length: > 0 } ds)
-            {
-                if (DateOnly.TryParseExact(ds, ["MM/dd/yyyy", "M/d/yyyy", "yyyy-MM-dd"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
-                    date = d;
-                else
-                    warnings.Add($"Line {line}: date \"{ds}\" for {asin} couldn't be read; left blank.");
-            }
-            int? stars = int.TryParse(Get("Stars"), out var s) && s is >= 1 and <= 5 ? s : null;
-            if (stars is null) warnings.Add($"Line {line}: {asin} has no star rating.");
-
-            var id = Get("id");
-            reviews.Add(new Review
-            {
-                Asin = asin,
-                ProductName = Get("Item"),
-                ReviewDate = date,
-                Stars = stars,
-                Title = Get("Review Title"),
-                Body = Get("Review"),
-                Source = "datablaze",
-                ExternalId = id.Length > 0 ? "datablaze:" + id : null,
-            });
-        }
-        return (reviews, warnings);
     }
 }

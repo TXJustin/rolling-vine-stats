@@ -1,0 +1,27 @@
+<UserControl x:Class="RollingVineStats.App.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8,8,8,8">
+        <StackPanel>
+            <TextBlock x:Name="WindowHeading" FontSize="18" FontWeight="SemiBold" Margin="0,4,0,2" />
+            <TextBlock x:Name="WindowSub" Opacity="0.7" Margin="0,0,0,10" />
+            <WrapPanel x:Name="CurrentTiles" />
+
+            <Separator Margin="0,14,0,0" Opacity="0.5" />
+            <StackPanel Orientation="Horizontal" Margin="0,14,0,8">
+                <TextBlock Text="Projected · rolling off in the next" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <Button Content="−" Click="Minus_Click" Width="34" Margin="10,0,0,0" ToolTip="One day fewer" />
+                <TextBox x:Name="DaysBox" Width="56" Margin="4,0" TextAlignment="Center" VerticalContentAlignment="Center"
+                         FontSize="16" LostKeyboardFocus="DaysBox_Commit" KeyDown="DaysBox_KeyDown" />
+                <Button Content="+" Click="Plus_Click" Width="34" ToolTip="One day more" />
+                <TextBlock Text="days" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,0,0" />
+            </StackPanel>
+            <TextBlock x:Name="RollSummary" Opacity="0.8" Margin="0,0,0,10" TextWrapping="Wrap" />
+            <WrapPanel x:Name="ForecastTiles" />
+            <StackPanel x:Name="LeavingList" Margin="0,4,0,0" />
+
+            <TextBlock x:Name="EtvHeading" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,8" />
+            <WrapPanel x:Name="EtvTiles" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

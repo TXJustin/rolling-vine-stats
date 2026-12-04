@@ -1,0 +1,107 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using RollingVineStats.Core;
+
+namespace RollingVineStats.App;
+
+public partial class DashboardView : UserControl
+{
+    private Database _db = null!;
+    private Action _changed = null!;
+
+    public DashboardView() => InitializeComponent();
+
+    public void Init(Database db, Action changed) { _db = db; _changed = changed; }
+
+    public void Refresh()
+    {
+        var s = _db.LoadSettings();
+        var items = _db.GetActiveItems();
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var w = StatsCalculator.Window(items, today, s.WindowDays);
+        var f = StatsCalculator.RollOff(items, today, s.WindowDays, s.RollOffDays);
+
+        WindowHeading.Text = $"Current {s.WindowDays}-day window";
+        WindowSub.Text = $"Items ordered {w.FirstDay:MM/dd/yyyy} – {w.AsOf:MM/dd/yyyy}, not counting cancelled orders";
+
+        CurrentTiles.Children.Clear();
+        CurrentTiles.Children.Add(Ui.Tile("Items requested", w.Requested.ToString(),
+            "Gold tier · " + Ui.Cutoffs(s.GoldItemCount, " items"), s.GoldItemCount.Rate(w.Requested)));
+        CurrentTiles.Children.Add(Ui.Tile("Items reviewed", w.Reviewed.ToString(),
+            $"{w.Requested - w.Reviewed} still to review"));
+        AddPercentTiles(CurrentTiles, s, w);
+
+        DaysBox.Text = s.RollOffDays.ToString();
+        var leaving = items.Where(i => i.OrderDate >= w.FirstDay && i.OrderDate < f.After.FirstDay)
+            .OrderBy(i => i.OrderDate).ToList();
+        RollSummary.Text = f.Leaving == 0
+            ? $"No items roll off by {f.After.AsOf:MM/dd/yyyy}."
+            : $"{f.Leaving} item{(f.Leaving == 1 ? "" : "s")} roll off by {f.After.AsOf:MM/dd/yyyy} " +
+              $"({f.LeavingReviewed} reviewed, {f.Leaving - f.LeavingReviewed} not). " +
+              "If you request and review nothing new, you'd then have:";
+        ForecastTiles.Children.Clear();
+        ForecastTiles.Children.Add(Ui.Circle("Items requested", f.After.Requested.ToString(),
+            "Gold tier · " + Ui.Cutoffs(s.GoldItemCount, " items"), s.GoldItemCount.Rate(f.After.Requested)));
+        ForecastTiles.Children.Add(Ui.Circle("Items reviewed", f.After.Reviewed.ToString(),
+            $"{f.After.Requested - f.After.Reviewed} still to review"));
+        AddPercentTiles(ForecastTiles, s, f.After, round: true);
+
+        LeavingList.Children.Clear();
+        foreach (var i in leaving)
+        {
+            LeavingList.Children.Add(new TextBlock
+            {
+                Text = $"{(i.IsReviewed ? "✓" : "✗")}  rolls off {i.OrderDate.AddDays(s.WindowDays):MM/dd}   {i.ProductName}",
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Opacity = 0.8,
+                Margin = new Thickness(0, 1, 0, 1),
+                ToolTip = i.ProductName,
+            });
+        }
+
+        EtvHeading.Text = $"Estimated taxable value · {today.Year}";
+        EtvTiles.Children.Clear();
+        EtvTiles.Children.Add(Ui.Tile($"{today.Year} ETV", StatsCalculator.YearEtv(items, today.Year).ToString("C"),
+            "Calendar year, counted by shipped date", width: 260));
+        if (today.Month <= 3)
+            EtvTiles.Children.Add(Ui.Tile($"{today.Year - 1} ETV", StatsCalculator.YearEtv(items, today.Year - 1).ToString("C"),
+                "Last year, for tax time", width: 260));
+    }
+
+    private static void AddPercentTiles(Panel panel, AppSettings s, WindowStats w, bool round = false)
+    {
+        Func<string, string, string, Rating?, Border> make = round ? (a, b, c, r) => Ui.Circle(a, b, c, r) : (a, b, c, r) => Ui.Tile(a, b, c, r);
+        if (w.Percent is null)
+        {
+            panel.Children.Add(make("Review rate", "—", "No items in the window", null));
+            return;
+        }
+        panel.Children.Add(make("Silver tier", Ui.Pct(w.Percent), "Review rate · " + Ui.Cutoffs(s.SilverPercent),
+            s.SilverPercent.Rate(w.Percent.Value)));
+        panel.Children.Add(make("Gold tier", Ui.Pct(w.Percent), "Review rate · " + Ui.Cutoffs(s.GoldPercent),
+            s.GoldPercent.Rate(w.Percent.Value)));
+    }
+
+    private void SetDays(int days)
+    {
+        days = Math.Clamp(days, 1, 180);
+        var s = _db.LoadSettings();
+        if (s.RollOffDays != days) _db.SaveSettings(s with { RollOffDays = days });
+        _changed();
+    }
+
+    private void Minus_Click(object sender, RoutedEventArgs e) => SetDays(_db.LoadSettings().RollOffDays - 1);
+    private void Plus_Click(object sender, RoutedEventArgs e) => SetDays(_db.LoadSettings().RollOffDays + 1);
+
+    private void DaysBox_Commit(object sender, RoutedEventArgs e)
+    {
+        if (int.TryParse(DaysBox.Text.Trim(), out var d)) SetDays(d);
+        else DaysBox.Text = _db.LoadSettings().RollOffDays.ToString();
+    }
+
+    private void DaysBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) DaysBox_Commit(sender, e);
+    }
+}

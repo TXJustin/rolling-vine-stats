@@ -130,7 +130,6 @@ public sealed class Database
                 unchanged++;
             }
         }
-        LinkReviews(c, tx);
         tx.Commit();
         return new ImportResult(added, updated, unchanged, 0, warnings ?? []);
     }
@@ -158,34 +157,15 @@ public sealed class Database
         return c.ExecuteScalar<int>("SELECT COUNT(*) FROM orders");
     }
 
-    // ---------------------------------------------------------------- reviews
-
-    /// <summary>Adds reviews from an outside source; ones already imported (same ExternalId) are skipped.</summary>
-    public ImportResult ImportReviews(IEnumerable<Review> reviews, IReadOnlyList<string>? warnings = null)
+    /// <summary>When an Amazon report was last imported (local time), or null if never.</summary>
+    public DateTime? LastImported()
     {
-        int added = 0, skipped = 0;
-        var now = DateTime.UtcNow.ToString("O");
         using var c = Open();
-        using var tx = c.BeginTransaction();
-        foreach (var r in reviews)
-        {
-            if (r.ExternalId is not null &&
-                c.ExecuteScalar<int>("SELECT COUNT(*) FROM reviews WHERE external_id=@x", new { x = r.ExternalId }, tx) > 0)
-            {
-                skipped++;
-                continue;
-            }
-            c.Execute("""
-                INSERT INTO reviews (order_number, asin, product_name, review_date, stars, title, body,
-                                     source, external_id, created_utc, updated_utc)
-                VALUES (NULL, @Asin, @ProductName, @rd, @Stars, @Title, @Body, @Source, @ExternalId, @now, @now)
-                """, new { r.Asin, r.ProductName, rd = D(r.ReviewDate), r.Stars, r.Title, r.Body, r.Source, r.ExternalId, now }, tx);
-            added++;
-        }
-        LinkReviews(c, tx);
-        tx.Commit();
-        return new ImportResult(added, 0, 0, skipped, warnings ?? []);
+        var s = c.ExecuteScalar<string?>("SELECT MAX(last_imported) FROM orders");
+        return s is null ? null : DateTime.Parse(s, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind).ToLocalTime();
     }
+
+    // ---------------------------------------------------------------- reviews
 
     public IReadOnlyList<Review> GetReviews()
     {
@@ -194,35 +174,58 @@ public sealed class Database
             .Select(ToReview).ToList();
     }
 
-    /// <summary>Reviews that could not be matched to an order (e.g. the order is in a report not yet imported).</summary>
-    public IReadOnlyList<Review> GetUnlinkedReviews() =>
-        GetReviews().Where(r => r.OrderNumber is null).ToList();
-
-    /// <summary>
-    /// Matches reviews without an order to a non-cancelled, not-yet-reviewed order of the same ASIN.
-    /// Prefers the most recent order placed on or before the review date, then the earliest order.
-    /// </summary>
-    private static void LinkReviews(SqliteConnection c, SqliteTransaction tx)
+    /// <summary>Every active item with its review (if any), newest order first.</summary>
+    public IReadOnlyList<ItemWithReview> GetItemsWithReviews()
     {
-        var unlinked = c.Query<ReviewDto>(
-            "SELECT * FROM reviews WHERE order_number IS NULL ORDER BY review_date, id", transaction: tx).ToList();
-        foreach (var r in unlinked)
+        var reviews = GetReviews().Where(r => r.OrderNumber is not null)
+            .ToDictionary(r => r.OrderNumber!);
+        return GetActiveItems()
+            .Select(i => new ItemWithReview(i, reviews.GetValueOrDefault(i.OrderNumber)))
+            .ToList();
+    }
+
+    /// <summary>Creates or updates the review for <see cref="Review.OrderNumber"/> (one review per order). Returns its id.</summary>
+    public long SaveReview(Review r)
+    {
+        if (string.IsNullOrWhiteSpace(r.OrderNumber)) throw new ArgumentException("A review must belong to an order.");
+        var now = DateTime.UtcNow.ToString("O");
+        using var c = Open();
+        var p = new { r.OrderNumber, r.Asin, r.ProductName, rd = D(r.ReviewDate), r.Stars, r.Title, r.Body, r.Source, now };
+        return c.ExecuteScalar<long>("""
+            INSERT INTO reviews (order_number, asin, product_name, review_date, stars, title, body,
+                                 source, external_id, created_utc, updated_utc)
+            VALUES (@OrderNumber, @Asin, @ProductName, @rd, @Stars, @Title, @Body, @Source, NULL, @now, @now)
+            ON CONFLICT(order_number) WHERE order_number IS NOT NULL DO UPDATE SET
+                review_date=excluded.review_date, stars=excluded.stars, title=excluded.title,
+                body=excluded.body, updated_utc=excluded.updated_utc
+            RETURNING id;
+            """, p);
+    }
+
+    /// <summary>Marks items as reviewed without saving any review text (e.g. reviews written before using this app).</summary>
+    public int MarkReviewed(IEnumerable<Item> items)
+    {
+        var added = 0;
+        var now = DateTime.UtcNow.ToString("O");
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        foreach (var i in items)
         {
-            var candidates = c.Query<(string order_number, string order_date)>("""
-                SELECT o.order_number, o.order_date FROM orders o
-                WHERE o.order_type='ORDER' AND o.asin=@asin
-                  AND NOT EXISTS (SELECT 1 FROM orders x WHERE x.order_number=o.order_number AND x.order_type='CANCELLATION')
-                  AND NOT EXISTS (SELECT 1 FROM reviews v WHERE v.order_number=o.order_number)
-                ORDER BY o.order_date
-                """, new { r.asin }, tx).ToList();
-            if (candidates.Count == 0) continue;
-            // ISO dates compare correctly as strings.
-            var before = r.review_date is null
-                ? []
-                : candidates.Where(o => string.CompareOrdinal(o.order_date, r.review_date) <= 0).ToList();
-            var pick = before.Count > 0 ? before[^1] : candidates[0];
-            c.Execute("UPDATE reviews SET order_number=@n WHERE id=@id", new { n = pick.order_number, r.id }, tx);
+            added += c.Execute("""
+                INSERT INTO reviews (order_number, asin, product_name, review_date, source, created_utc, updated_utc)
+                VALUES (@OrderNumber, @Asin, @ProductName, NULL, 'manual', @now, @now)
+                ON CONFLICT(order_number) WHERE order_number IS NOT NULL DO NOTHING
+                """, new { i.OrderNumber, i.Asin, i.ProductName, now }, tx);
         }
+        tx.Commit();
+        return added;
+    }
+
+    /// <summary>Removes reviews, which marks their items as not reviewed again.</summary>
+    public int DeleteReviews(IEnumerable<string> orderNumbers)
+    {
+        using var c = Open();
+        return c.Execute("DELETE FROM reviews WHERE order_number IN @ns", new { ns = orderNumbers.ToArray() });
     }
 
     // ---------------------------------------------------------------- settings

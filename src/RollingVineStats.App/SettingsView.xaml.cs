@@ -1,0 +1,81 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using RollingVineStats.Core;
+
+namespace RollingVineStats.App;
+
+public partial class SettingsView : UserControl
+{
+    private Database _db = null!;
+    private Action _changed = null!;
+
+    public SettingsView()
+    {
+        InitializeComponent();
+        IsVisibleChanged += (_, _) => { if (IsVisible) Load(_db.LoadSettings()); };
+    }
+
+    public void Init(Database db, Action changed) { _db = db; _changed = changed; Load(db.LoadSettings()); }
+
+    private void Load(AppSettings s)
+    {
+        SilverRed.Text = N(s.SilverPercent.RedBelow); SilverGreen.Text = N(s.SilverPercent.GreenAtOrAbove);
+        GoldRed.Text = N(s.GoldPercent.RedBelow); GoldGreen.Text = N(s.GoldPercent.GreenAtOrAbove);
+        CountRed.Text = N(s.GoldItemCount.RedBelow); CountGreen.Text = N(s.GoldItemCount.GreenAtOrAbove);
+        WindowDays.Text = s.WindowDays.ToString();
+        RollOffDays.Text = s.RollOffDays.ToString();
+        BackupsToKeep.Text = s.BackupsToKeep.ToString();
+        Status.Text = "";
+    }
+
+    private static string N(double v) => v.ToString("0.##", CultureInfo.CurrentCulture);
+
+    private void Save_Click(object sender, RoutedEventArgs e)
+    {
+        var errors = new List<string>();
+        Threshold T(string name, TextBox red, TextBox green, double max)
+        {
+            if (!double.TryParse(red.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var r) ||
+                !double.TryParse(green.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var g) ||
+                r < 0 || g > max || r > g)
+            {
+                errors.Add($"{name}: enter two numbers from 0 to {max}, with \"red below\" no higher than \"green at\".");
+                return new Threshold(0, 0);
+            }
+            return new Threshold(r, g);
+        }
+        int I(string name, TextBox box, int min, int max)
+        {
+            if (int.TryParse(box.Text, out var v) && v >= min && v <= max) return v;
+            errors.Add($"{name}: enter a whole number from {min} to {max}.");
+            return min;
+        }
+
+        var s = _db.LoadSettings() with
+        {
+            SilverPercent = T("Silver tier", SilverRed, SilverGreen, 100),
+            GoldPercent = T("Gold tier", GoldRed, GoldGreen, 100),
+            GoldItemCount = T("Items requested", CountRed, CountGreen, 10000),
+            WindowDays = I("Rolling window", WindowDays, 1, 730),
+            RollOffDays = I("Rolling off days", RollOffDays, 1, 180),
+            BackupsToKeep = I("Backups to keep", BackupsToKeep, 1, 365),
+        };
+        if (errors.Count > 0)
+        {
+            MessageBox.Show(Window.GetWindow(this), string.Join("\n", errors), "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        _db.SaveSettings(s);
+        Status.Text = "Saved.";
+        _changed();
+    }
+
+    private void Defaults_Click(object sender, RoutedEventArgs e)
+    {
+        _db.SaveSettings(new AppSettings());
+        Load(new AppSettings());
+        Status.Text = "Defaults restored.";
+        _changed();
+    }
+}

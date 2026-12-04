@@ -1,0 +1,73 @@
+<UserControl x:Class="RollingVineStats.App.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8">
+        <StackPanel MaxWidth="720" HorizontalAlignment="Left">
+            <TextBlock Text="Color cutoffs" FontSize="18" FontWeight="SemiBold" Margin="0,4,0,4" />
+            <TextBlock TextWrapping="Wrap" Opacity="0.75" Margin="0,0,0,12"
+                       Text="Below the first number shows red, at or above the second shows green, and anything in between shows yellow. Set them to whatever safety margin you are comfortable with." />
+            <Grid x:Name="CutoffGrid">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="200" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="90" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="90" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Text="Silver tier review %" VerticalAlignment="Center" />
+                <TextBlock Grid.Row="0" Grid.Column="1" Text="red below" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBox Grid.Row="0" Grid.Column="2" x:Name="SilverRed" Margin="0,4" />
+                <TextBlock Grid.Row="0" Grid.Column="3" Text="green at" VerticalAlignment="Center" Margin="16,0,8,0" />
+                <TextBox Grid.Row="0" Grid.Column="4" x:Name="SilverGreen" Margin="0,4" />
+
+                <TextBlock Grid.Row="1" Text="Gold tier review %" VerticalAlignment="Center" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="red below" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBox Grid.Row="1" Grid.Column="2" x:Name="GoldRed" Margin="0,4" />
+                <TextBlock Grid.Row="1" Grid.Column="3" Text="green at" VerticalAlignment="Center" Margin="16,0,8,0" />
+                <TextBox Grid.Row="1" Grid.Column="4" x:Name="GoldGreen" Margin="0,4" />
+
+                <TextBlock Grid.Row="2" Text="Gold tier items requested" VerticalAlignment="Center" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="red below" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBox Grid.Row="2" Grid.Column="2" x:Name="CountRed" Margin="0,4" />
+                <TextBlock Grid.Row="2" Grid.Column="3" Text="green at" VerticalAlignment="Center" Margin="16,0,8,0" />
+                <TextBox Grid.Row="2" Grid.Column="4" x:Name="CountGreen" Margin="0,4" />
+            </Grid>
+
+            <TextBlock Text="Window" FontSize="18" FontWeight="SemiBold" Margin="0,24,0,4" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="200" />
+                    <ColumnDefinition Width="90" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Text="Rolling window (days)" VerticalAlignment="Center" />
+                <TextBox Grid.Column="1" x:Name="WindowDays" Margin="0,4" />
+                <TextBlock Grid.Column="2" Text="Amazon's evaluation period; 180 today" Opacity="0.65" VerticalAlignment="Center" Margin="12,0,0,0" />
+
+                <TextBlock Grid.Row="1" Text="&quot;Rolling off&quot; days" VerticalAlignment="Center" />
+                <TextBox Grid.Row="1" Grid.Column="1" x:Name="RollOffDays" Margin="0,4" />
+                <TextBlock Grid.Row="1" Grid.Column="2" Text="Also adjustable on the dashboard" Opacity="0.65" VerticalAlignment="Center" Margin="12,0,0,0" />
+
+                <TextBlock Grid.Row="2" Text="Backups to keep" VerticalAlignment="Center" />
+                <TextBox Grid.Row="2" Grid.Column="1" x:Name="BackupsToKeep" Margin="0,4" />
+                <TextBlock Grid.Row="2" Grid.Column="2" Text="One daily, plus one before each import" Opacity="0.65" VerticalAlignment="Center" Margin="12,0,0,0" />
+            </Grid>
+
+            <StackPanel Orientation="Horizontal" Margin="0,24,0,0">
+                <Button Content="Save settings" Click="Save_Click" Padding="18,6" />
+                <Button Content="Restore defaults" Click="Defaults_Click" Padding="18,6" Margin="10,0,0,0" />
+                <TextBlock x:Name="Status" VerticalAlignment="Center" Margin="14,0,0,0" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
