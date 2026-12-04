@@ -45,7 +45,7 @@ public class ReviewTests
     {
         using var t = new TempFolder();
         var db = Seed(t);
-        var target = db.FindReviewTarget("b0gwk2k7nj");
+        var target = db.FindReviewTarget("b0testitm9");
         Assert.Null(target.Item);
 
         db.SaveReview(new Review { Asin = target.Asin, ProductName = "New thing", Stars = 3, Title = "Draft", Body = "v1",
@@ -53,13 +53,13 @@ public class ReviewTests
         db.SaveReview(new Review { Asin = target.Asin, ProductName = "New thing", Stars = 4, Title = "Final", Body = "v2",
                                    ReviewDate = new DateOnly(2026, 12, 3) });
         var waiting = Assert.Single(db.GetWaitingReviews());
-        Assert.Equal("Final", db.FindReviewTarget("B0GWK2K7NJ").Existing!.Title);
+        Assert.Equal("Final", db.FindReviewTarget("B0TESTITM9").Existing!.Title);
 
         db.UpsertOrders(AmazonReportReader.Read(AmazonReport(t.File("new.xlsx"),
-            Order("111-0000000-0000009", "B0GWK2K7NJ", "12/01/2026", "12/02/2026", 15))).Rows);
+            Order("111-0000000-0000009", "B0TESTITM9", "12/01/2026", "12/02/2026", 15))).Rows);
 
         Assert.Empty(db.GetWaitingReviews());
-        var linked = db.GetItemsWithReviews().Single(x => x.Item.Asin == "B0GWK2K7NJ");
+        var linked = db.GetItemsWithReviews().Single(x => x.Item.Asin == "B0TESTITM9");
         Assert.True(linked.Item.IsReviewed);
         Assert.Equal(waiting.Id, linked.Review!.Id);
     }

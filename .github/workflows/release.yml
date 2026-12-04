@@ -1,0 +1,45 @@
+name: Release
+
+# Push a tag such as v1.0.1 to build the app and publish it as a GitHub Release.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test
+        run: dotnet test tests/RollingVineStats.Tests -c Release
+
+      - name: Publish single-file exe
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '0.0.0-dev' }
+          dotnet publish src/RollingVineStats.App -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:Version=$version -o publish
+          Move-Item publish/RollingVineStats.App.exe "publish/RollingVineStats.exe"
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: RollingVineStats
+          path: publish/RollingVineStats.exe
+
+      - name: Create release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: publish/RollingVineStats.exe
+          generate_release_notes: true

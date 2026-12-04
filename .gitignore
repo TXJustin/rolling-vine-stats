@@ -7,3 +7,8 @@ TestResults/
 *.xlsx
 *.csv
 *.db
+
+# Private notes - not part of the public repo
+application spec.txt
+text blaze snippit.txt
+publish/
