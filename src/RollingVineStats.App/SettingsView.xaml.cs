@@ -38,6 +38,7 @@ public partial class SettingsView : UserControl
         RollOffDays.Text = s.RollOffDays.ToString();
         BackupsToKeep.Text = s.BackupsToKeep.ToString();
         AutoReportHours.Text = s.AutoReportHours.ToString();
+        SaveReviewMedia.IsChecked = s.SaveReviewMedia;
         Status.Text = "";
     }
 
@@ -73,6 +74,7 @@ public partial class SettingsView : UserControl
             RollOffDays = I("Rolling off days", RollOffDays, 1, 180),
             BackupsToKeep = I("Backups to keep", BackupsToKeep, 1, 365),
             AutoReportHours = I("Download every (hours)", AutoReportHours, 0, 720),
+            SaveReviewMedia = SaveReviewMedia.IsChecked == true,
         };
         if (errors.Count > 0)
         {

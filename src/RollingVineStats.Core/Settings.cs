@@ -1,4 +1,4 @@
-namespace RollingVineStats.Core;
+﻿namespace RollingVineStats.Core;
 
 public enum Rating { Red, Yellow, Green }
 
@@ -19,4 +19,6 @@ public sealed record AppSettings
     public int BackupsToKeep { get; init; } = 30;
     /// <summary>Download the itemized report from Amazon when the last check is at least this many hours old; 0 turns it off.</summary>
     public int AutoReportHours { get; init; } = 24;
+    /// <summary>Keep copies of the photos and videos added to reviews in the review window.</summary>
+    public bool SaveReviewMedia { get; init; } = true;
 }

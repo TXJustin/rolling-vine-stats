@@ -128,7 +128,8 @@ public partial class ReviewWindow : Window
         {
             core.NavigationCompleted += async (_, _) => await ReadProductNameAsync(s);
             // Photos and videos added on the review page are also kept in the data folder (see ReviewMedia).
-            await ReviewMedia.AttachAsync(core, s.Asin, _db.Paths.DataFolder, PickMedia, message => ShowStatus(s, message));
+            if (_db.LoadSettings().SaveReviewMedia)
+                await ReviewMedia.AttachAsync(core, s.Asin, _db.Paths.DataFolder, PickMedia, message => ShowStatus(s, message));
         }
     }
 
