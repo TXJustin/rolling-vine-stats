@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using RollingVineStats.Core;
@@ -16,8 +16,12 @@ public partial class SettingsView : UserControl
         IsVisibleChanged += (_, _) => { if (IsVisible) Load(_db.LoadSettings()); };
     }
 
-    public void Init(Database db, Action changed)
+    public void Init(Database db, Action changed, string? installedVersion = null)
     {
+        var version = installedVersion ?? typeof(SettingsView).Assembly.GetName().Version?.ToString(3);
+        VersionText.Text = installedVersion is not null
+            ? $"Rolling Vine Stats {version}. Installed copy: updates download automatically."
+            : $"Rolling Vine Stats {version}. Standalone copy: download new versions from the Releases page on GitHub.";
         _db = db; _changed = changed; Load(db.LoadSettings());
         DataFolderText.Text = $"Everything is kept in {db.Paths.DataFolder}: the database, daily backups, downloaded Amazon reports and words added to the dictionary.";
     }

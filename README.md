@@ -24,9 +24,14 @@ Windows app for Amazon Vine Voices that keeps track of your **rolling 180-day Vi
 
 ## Download and run
 
-1. Go to [**Releases**](../../releases/latest) and download `RollingVineStats.exe`.
-2. Run it. There is no installer, and you don't need to install .NET first.
-3. Windows SmartScreen may say *"Windows protected your PC"*, because the exe isn't code-signed. If that's acceptable to you, Click **More info → Run anyway**.
+Go to [**Releases**](../../releases/latest). There are two downloads; pick one:
+
+- **`RollingVineStats-Setup.exe` (recommended): installer.** Installs for your Windows user only (no administrator password needed), adds Start menu and desktop shortcuts, and keeps itself up to date: when a new version is released, it downloads in the background and installs the next time you close the app (or right away, with **Restart to update**). Uninstall from **Settings → Apps → Installed apps**.
+- **`RollingVineStats.exe`: standalone exe.** No install, just run it. It doesn't update itself; download new versions from Releases yourself. Your data is still stored in `Documents\Rolling Vine Stats` (see below), so replacing the exe with a newer one keeps everything.
+
+You don't need to install .NET first with either one.
+
+Windows SmartScreen may say *"Windows protected your PC"*, because the files aren't code-signed. If that's acceptable to you, click **More info → Run anyway**.
 
 **Requirements:** Windows 11, 64-bit. Windows 10 should work too, but it hasn't been tested. The app uses the Microsoft Edge WebView2 runtime for its Amazon pages. It's already part of Windows 11 and most up-to-date Windows 10 PCs; if it's missing, get it from [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/).
 
@@ -34,6 +39,9 @@ Windows app for Amazon Vine Voices that keeps track of your **rolling 180-day Vi
 
 - **Statistics database, backups and downloaded reports:** `Documents\Rolling Vine Stats`. Settings has a button that opens this folder. If your Documents folder syncs (OneDrive, Nextcloud…), your data syncs along with it.
 - **Amazon sign-in (the app's own browser profile):** `%LOCALAPPDATA%\Rolling Vine Stats\Browser`. This profile is separate from your normal Edge or Chrome sign-ins.
+- **The installed app itself:** `%LOCALAPPDATA%\RollingVineStats`. Uninstalling removes this folder but leaves your data in Documents.
+
+Settings → About shows which version you have and whether it's the installed or the standalone copy.
 
 ### Signing in to Amazon
 
@@ -56,7 +64,7 @@ To build a single exe like the one on the Releases page:
 dotnet publish src/RollingVineStats.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
 ```
 
-Pushing a tag such as `v1.0.1` makes GitHub Actions build the exe and publish a Release (see `.github/workflows/release.yml`).
+Pushing a tag such as `v1.0.3` makes GitHub Actions build the standalone exe and the installer and publish both as a Release (see `.github/workflows/release.yml`). The installer and automatic updates use [Velopack](https://velopack.io). Installed copies update from the repository that built them, so if you fork this and publish your own releases, your users get your updates. A copy you build yourself with the commands above has automatic updates turned off.
 
 ### Project layout
 

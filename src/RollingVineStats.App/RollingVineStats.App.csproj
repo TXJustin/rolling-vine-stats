@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,8 +24,17 @@
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <AssemblyTitle>Rolling Vine Stats</AssemblyTitle>
     <Product>Rolling Vine Stats</Product>
-    <Version>1.0.2</Version>
+    <Version>1.0.3</Version>
     <Copyright>Copyright (c) 2026 TXJustin</Copyright>
+    <StartupObject>RollingVineStats.App.Program</StartupObject>
   </PropertyGroup>
+
+  <!-- The release workflow passes -p:UpdateRepo=owner/repo so installed copies update from the repository that built them. -->
+  <ItemGroup Condition="'$(UpdateRepo)' != ''">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>UpdateRepo</_Parameter1>
+      <_Parameter2>$(UpdateRepo)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
 
 </Project>

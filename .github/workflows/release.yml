@@ -1,6 +1,10 @@
 name: Release
 
-# Push a tag such as v1.0.1 to build the app and publish it as a GitHub Release.
+# Push a tag such as v1.0.3 to build the app and publish it as a GitHub Release with two downloads:
+#   RollingVineStats-Setup.exe  installer (Velopack): Start menu entry, automatic updates
+#   RollingVineStats.exe        standalone exe: no install
+# Installed copies update from the repository that built them (UpdateRepo below), so a fork's
+# releases update the fork's users and never the original's.
 on:
   push:
     tags: ['v*']
@@ -8,6 +12,9 @@ on:
 
 permissions:
   contents: write
+
+env:
+  VELOPACK_VERSION: 1.2.161   # keep in step with the Velopack package in RollingVineStats.App.csproj
 
 jobs:
   build:
@@ -22,24 +29,61 @@ jobs:
       - name: Test
         run: dotnet test tests/RollingVineStats.Tests -c Release
 
-      - name: Publish single-file exe
+      - name: Version
+        id: version
         shell: pwsh
         run: |
-          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '0.0.0-dev' }
+          $v = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '0.0.0-dev' }
+          "number=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Publish standalone exe
+        shell: pwsh
+        run: |
           dotnet publish src/RollingVineStats.App -c Release -r win-x64 --self-contained true `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-            -p:EnableCompressionInSingleFile=true -p:DebugType=none -p:Version=$version -o publish
-          Move-Item publish/RollingVineStats.App.exe "publish/RollingVineStats.exe"
+            -p:EnableCompressionInSingleFile=true -p:DebugType=none `
+            -p:Version=${{ steps.version.outputs.number }} -o publish
+          New-Item -ItemType Directory -Force release | Out-Null
+          Move-Item publish/RollingVineStats.App.exe release/RollingVineStats.exe
+
+      - name: Publish app for the installer
+        shell: pwsh
+        run: |
+          dotnet publish src/RollingVineStats.App -c Release -r win-x64 --self-contained true `
+            -p:DebugType=none -p:Version=${{ steps.version.outputs.number }} `
+            -p:UpdateRepo=${{ github.repository }} -o installer-app
+
+      - name: Build installer
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          dotnet tool install -g vpk --version $env:VELOPACK_VERSION
+          # The previous release lets vpk build a small "delta" update; there is none the first time.
+          vpk download github --repoUrl https://github.com/${{ github.repository }} --token $env:GITHUB_TOKEN -o velopack
+          if ($LASTEXITCODE -ne 0) { Write-Host "No earlier installer release to build a delta from."; $global:LASTEXITCODE = 0 }
+          vpk pack --packId RollingVineStats --packVersion ${{ steps.version.outputs.number }} --packDir installer-app `
+            --mainExe RollingVineStats.App.exe --packTitle "Rolling Vine Stats" --packAuthors "${{ github.repository_owner }}" `
+            --icon src/RollingVineStats.App/Assets/AppIcon.ico -o velopack
+          Copy-Item velopack/RollingVineStats-win-Setup.exe release/RollingVineStats-Setup.exe
+          # The update feed and packages the installed app reads (the portable zip is left out: the standalone exe covers that)
+          Copy-Item velopack/releases.win.json, velopack/RELEASES release/
+          Get-ChildItem velopack -Filter "RollingVineStats-${{ steps.version.outputs.number }}-*.nupkg" | Copy-Item -Destination release/
+          Get-ChildItem release
 
       - name: Upload build
         uses: actions/upload-artifact@v4
         with:
           name: RollingVineStats
-          path: publish/RollingVineStats.exe
+          path: release/*
 
       - name: Create release
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
-          files: publish/RollingVineStats.exe
+          files: release/*
           generate_release_notes: true
+          body: |
+            **Download `RollingVineStats-Setup.exe`** to install the app with a Start menu entry and automatic updates.
+            Or download `RollingVineStats.exe` to run it without installing (updates are then manual).
+            Windows may warn that the file is from an unknown publisher: click **More info → Run anyway**.

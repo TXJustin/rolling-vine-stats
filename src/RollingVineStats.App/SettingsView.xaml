@@ -1,4 +1,4 @@
-<UserControl x:Class="RollingVineStats.App.SettingsView"
+﻿<UserControl x:Class="RollingVineStats.App.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8">
@@ -80,6 +80,9 @@
             <TextBlock x:Name="DataFolderText" TextWrapping="Wrap" Opacity="0.75" Margin="0,0,0,8" />
             <Button Content="Open data folder" Click="OpenFolder_Click" Padding="18,6" HorizontalAlignment="Left"
                     ToolTip="Your database, backups and saved dictionary words" />
+
+            <TextBlock Text="About" FontSize="18" FontWeight="SemiBold" Margin="0,24,0,4" />
+            <TextBlock x:Name="VersionText" TextWrapping="Wrap" Opacity="0.75" />
 
             <StackPanel Orientation="Horizontal" Margin="0,28,0,0">
                 <Button Content="Save settings" Click="Save_Click" Padding="18,6" />

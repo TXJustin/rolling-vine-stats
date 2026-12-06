@@ -16,7 +16,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         Dashboard.Init(db, RefreshAll);
         Items.Init(db, RefreshAll);
-        SettingsPage.Init(db, RefreshAll);
+        SettingsPage.Init(db, RefreshAll, _updater?.CurrentVersion);
         RefreshAll();
         TopNav.SelectedIndex = 0;
         ApplyBackground();
@@ -32,6 +32,51 @@ public partial class MainWindow : Window
             await FetchIfDueAsync();
             _autoTimer.Start();
         };
+
+        // Installed copies look for a new version shortly after start-up and then every 6 hours.
+        if (_updater is not null)
+        {
+            var updateTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromHours(6) };
+            updateTimer.Tick += async (_, _) => await CheckForUpdateAsync();
+            Loaded += async (_, _) =>
+            {
+                await Task.Delay(TimeSpan.FromSeconds(10));
+                await CheckForUpdateAsync();
+                updateTimer.Start();
+            };
+            // A downloaded update the user didn't restart for is installed after the app closes.
+            Closed += (_, _) => { if (!_restarting) _updater.ApplyOnExit(); };
+        }
+    }
+
+    private readonly AppUpdater? _updater = AppUpdater.Create();
+    private bool _restarting;
+
+    private async Task CheckForUpdateAsync()
+    {
+        if (_updater is null || _updater.ReadyVersion is not null) return;
+        if (await _updater.CheckAndDownloadAsync() is { } version)
+        {
+            UpdateText.Text = $"Version {version} is ready. It installs the next time you close the app, or restart now.";
+            UpdatePanel.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void RestartToUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        if (_updater is null) return;
+        if (_fetching)
+        {
+            MessageBox.Show(this, "The Amazon report is still downloading. Try again when it's finished.", "Update",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (!Items.ConfirmLeave()) return;
+        // Close the other windows first so a review being written gets its chance to be saved.
+        foreach (var w in Application.Current.Windows.OfType<Window>().Where(w => w != this).ToList()) w.Close();
+        if (Application.Current.Windows.OfType<Window>().Any(w => w != this && w.IsVisible)) return;
+        _restarting = true;
+        _updater.ApplyAndRestart();
     }
 
     private readonly System.Windows.Threading.DispatcherTimer _autoTimer;

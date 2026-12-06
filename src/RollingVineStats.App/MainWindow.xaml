@@ -81,6 +81,14 @@
 
             <!-- Settings sits at the bottom, like most Windows 11 apps -->
             <StackPanel DockPanel.Dock="Bottom">
+                <!-- Shown when an update has been downloaded (installed copies only) -->
+                <Border x:Name="UpdatePanel" Visibility="Collapsed" CornerRadius="6" Padding="12,10" Margin="4,0,4,6" BorderThickness="1"
+                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource AccentFillColorDefaultBrush}">
+                    <StackPanel>
+                        <TextBlock x:Name="UpdateText" TextWrapping="Wrap" FontSize="13" />
+                        <Button Content="Restart to update" Click="RestartToUpdate_Click" Padding="12,5" Margin="0,8,0,0" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </Border>
                 <Separator Margin="4,8" />
                 <ListBox x:Name="BottomNav" BorderThickness="0" Background="Transparent"
                          SelectionChanged="Nav_SelectionChanged" Padding="0">
