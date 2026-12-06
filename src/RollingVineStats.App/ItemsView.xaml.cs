@@ -223,6 +223,15 @@ public partial class ItemsView : UserControl
         BodyBox.Text = row.Review?.Body ?? "";
         _loading = false;
         DeleteButton.IsEnabled = row.Review is not null;
+        var media = ReviewMedia.SavedFiles(_db.Paths.DataFolder, row.Item.Asin);
+        MediaLine.Visibility = media.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var photos = media.Count(f => System.IO.Path.GetExtension(f).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".gif" or ".webp" or ".heic" or ".bmp");
+        var videos = media.Count - photos;
+        MediaRun.Text = "Saved with this review: " + string.Join(" and ", new[]
+        {
+            photos > 0 ? $"{photos} photo{(photos == 1 ? "" : "s")}" : null,
+            videos > 0 ? $"{videos} video{(videos == 1 ? "" : "s")}" : null,
+        }.OfType<string>()) + " · ";
         EditorStatus.Text = row.Review switch
         {
             null => "Not reviewed yet.",
@@ -230,6 +239,14 @@ public partial class ItemsView : UserControl
             _ => "",
         };
         UpdateEditorState();
+    }
+
+    private void OpenMedia_Click(object sender, RoutedEventArgs e)
+    {
+        if (_current is null) return;
+        var folder = ReviewMedia.MediaFolder(_db.Paths.DataFolder, _current.Item.Asin);
+        if (System.IO.Directory.Exists(folder))
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
     }
 
     private void ShowStars()

@@ -17,8 +17,9 @@ Windows app for Amazon Vine Voices that keeps track of your **rolling 180-day Vi
 - **Dashboard:** current review rate and item counts for the last 180 days, counted by order date with cancelled orders removed. Each stat is colored by how close you are to the tier minimum.  On the settings page you can configure the thresholds based upon your own comfort level for when the indicators color green / yellow / red.
 - **Roll-off projection:** what your numbers will look like after the orders in the next *n* days drop out of the window and shows the products for that time frame and the date they will roll off.
 - **Items & Reviews:** every Vine order in one grid, showing whether it's reviewed. You can edit the reviews you've written there.
-- **Write a review:** a built-in Amazon browser with a review editor, star picker, spell check and one tab per item. Your review text is saved locally as well.  Opens to the vine list of items to be reviewed.  Clicking the review button on the Vine Amazon pages opens the product in a tab for easy access and the form on the right side enables.  For any pictures or images, use the button from the review page itself.
+- **Write a review:** a built-in Amazon browser with a review editor, star picker, spell check and one tab per item. Your review text is saved locally as well.  Opens to the vine list of items to be reviewed.  Clicking the review button on the Vine Amazon pages opens the product in a tab for easy access and the form on the right side enables.  For any pictures or videos, use the upload button on Amazon's review page itself: the app shows the file picker, passes your files to Amazon, and keeps a copy in `Documents\Rolling Vine Stats\Review media\<ASIN>`. Items & Reviews shows which items have saved photos and videos. (Files dragged onto Amazon's page instead of picked aren't copied.)
 - **Automatic report download:** the app can fetch your itemized report (XLSX) from your Vine account page on a schedule you choose (every 24 hours by default; 0 turns it off). It only contacts Amazon when a check is due. If a download fails, it stops trying until you restart the app.
+- **Export:** save the items listed on Items & Reviews, with your review text, as an Excel workbook or CSV file.
 - **Import by hand:** you can also download the report from Amazon yourself and import the file.  Use this if you are loading a previous years data.
 - Your data stays on your PC, in a single SQLite database file. Backups are made automatically before imports.
 
@@ -37,7 +38,7 @@ Windows SmartScreen may say *"Windows protected your PC"*, because the files are
 
 ### Where your data lives
 
-- **Statistics database, backups and downloaded reports:** `Documents\Rolling Vine Stats`. Settings has a button that opens this folder. If your Documents folder syncs (OneDrive, Nextcloud…), your data syncs along with it.
+- **Statistics database, backups, downloaded reports and review photos/videos:** `Documents\Rolling Vine Stats`. Settings has a button that opens this folder. If your Documents folder syncs (OneDrive, Nextcloud…), your data syncs along with it.
 - **Amazon sign-in (the app's own browser profile):** `%LOCALAPPDATA%\Rolling Vine Stats\Browser`. This profile is separate from your normal Edge or Chrome sign-ins.
 - **The installed app itself:** `%LOCALAPPDATA%\RollingVineStats`. Uninstalling removes this folder but leaves your data in Documents.
 

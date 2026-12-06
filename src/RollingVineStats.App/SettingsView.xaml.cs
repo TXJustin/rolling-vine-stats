@@ -23,7 +23,7 @@ public partial class SettingsView : UserControl
             ? $"Rolling Vine Stats {version}. Installed copy: updates download automatically."
             : $"Rolling Vine Stats {version}. Standalone copy: download new versions from the Releases page on GitHub.";
         _db = db; _changed = changed; Load(db.LoadSettings());
-        DataFolderText.Text = $"Everything is kept in {db.Paths.DataFolder}: the database, daily backups, downloaded Amazon reports and words added to the dictionary.";
+        DataFolderText.Text = $"Everything is kept in {db.Paths.DataFolder}: the database, daily backups, downloaded Amazon reports, photos and videos you added to reviews, and words added to the dictionary.";
     }
 
     private void OpenFolder_Click(object sender, RoutedEventArgs e) =>

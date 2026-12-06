@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -125,7 +125,29 @@ public partial class ReviewWindow : Window
             if (!Belongs(kind, s, e.Uri)) { e.Cancel = true; Route(e.Uri, web); }
         };
         if (kind == Kind.Review && s is not null)
+        {
             core.NavigationCompleted += async (_, _) => await ReadProductNameAsync(s);
+            // Photos and videos added on the review page are also kept in the data folder (see ReviewMedia).
+            await ReviewMedia.AttachAsync(core, s.Asin, _db.Paths.DataFolder, PickMedia, message => ShowStatus(s, message));
+        }
+    }
+
+    /// <summary>The file picker for Amazon's photo/video upload, shown by the app so it can keep copies.</summary>
+    private string[]? PickMedia(bool multiple)
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Choose photos or videos for your review",
+            Multiselect = multiple,
+            Filter = "Photos and videos|*.jpg;*.jpeg;*.png;*.gif;*.webp;*.heic;*.bmp;*.mp4;*.mov;*.m4v;*.avi;*.wmv;*.webm;*.mkv|All files|*.*",
+        };
+        return dlg.ShowDialog(this) == true ? dlg.FileNames : null;
+    }
+
+    private void ShowStatus(ItemSession s, string message)
+    {
+        s.Status = message;
+        if (_active == s) StatusText.Text = message;
     }
 
     /// <summary>Whether a page may load in a tab of this kind, or should go to another tab.</summary>
