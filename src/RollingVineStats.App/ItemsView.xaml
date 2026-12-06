@@ -1,4 +1,4 @@
-<UserControl x:Class="RollingVineStats.App.ItemsView"
+﻿<UserControl x:Class="RollingVineStats.App.ItemsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid Margin="4,8,4,4">
@@ -25,6 +25,8 @@
             <TextBlock x:Name="CountText" VerticalAlignment="Center" Margin="12,0,0,0" Opacity="0.7" />
             <Button DockPanel.Dock="Right" x:Name="MarkButton" Content="Mark selected as reviewed" Click="MarkReviewed_Click" Padding="12,5"
                     ToolTip="For items you reviewed outside this app. Marks them reviewed without saving any text." />
+            <Button DockPanel.Dock="Right" Content="Export…" Click="Export_Click" Padding="12,5" Margin="0,0,8,0"
+                    ToolTip="Save the items listed here, with your reviews, as an Excel workbook or CSV file" />
         </DockPanel>
 
         <!-- Item list -->

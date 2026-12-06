@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
@@ -97,6 +97,47 @@ public partial class ItemsView : UserControl
             else if (!_dirty) ShowEditor(_current);
         }
         UpdateCount();
+    }
+
+    /// <summary>Saves the rows currently listed (same filter, search and sort order) as XLSX or CSV.</summary>
+    private void Export_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = _view.Cast<ItemRow>().Select(r => new ExportRow(
+            r.Item.OrderDate, r.Item.OrderNumber, r.Item.Asin, r.Item.ProductName, r.Item.ShippedDate,
+            r.Item.EstimatedTaxValue, r.Item.IsReviewed, r.Review?.ReviewDate, r.Review?.Stars,
+            r.Review?.Title, r.Review?.Body,
+            r.LeavesWindow is { } d ? DateOnly.FromDateTime(d) : null)).ToList();
+        if (rows.Count == 0)
+        {
+            MessageBox.Show(Window.GetWindow(this)!, "There are no items in the list to export. Change the filter or search first.",
+                "Export", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Export items and reviews",
+            Filter = "Excel workbook (*.xlsx)|*.xlsx|CSV, comma-separated (*.csv)|*.csv",
+            FileName = $"Rolling Vine Stats items {DateTime.Today:yyyy-MM-dd}",
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            AddExtension = true,
+        };
+        if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+        try
+        {
+            if (dlg.FilterIndex == 2 || dlg.FileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+                ItemsExporter.WriteCsv(dlg.FileName, rows);
+            else
+                ItemsExporter.WriteXlsx(dlg.FileName, rows);
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(Window.GetWindow(this)!, "The file couldn't be saved. If it's open in Excel, close it and try again.\n\n" + ex.Message,
+                "Export", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (MessageBox.Show(Window.GetWindow(this)!, $"Exported {rows.Count} item{(rows.Count == 1 ? "" : "s")} to {System.IO.Path.GetFileName(dlg.FileName)}.\n\nOpen it now?",
+                "Export", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dlg.FileName) { UseShellExecute = true });
     }
 
     private bool PassesFilter(ItemRow r)
