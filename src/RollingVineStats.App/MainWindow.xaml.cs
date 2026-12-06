@@ -19,6 +19,9 @@ public partial class MainWindow : Window
         SettingsPage.Init(db, RefreshAll);
         RefreshAll();
         TopNav.SelectedIndex = 0;
+        ApplyBackground();
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+        Closed += (_, _) => SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
 
         // Automatic report download: shortly after start-up, then checked every 15 minutes while the app is open.
         _autoTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(15) };
@@ -126,6 +129,26 @@ public partial class MainWindow : Window
         var (rows, warnings) = AmazonReportReader.Read(path);
         if (backup) _db.Backup("before-import", _db.LoadSettings().BackupsToKeep);
         return _db.UpsertOrders(rows, warnings);
+    }
+
+    private void OnUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category == UserPreferenceCategory.General) Dispatcher.BeginInvoke(ApplyBackground);
+    }
+
+    /// <summary>The blue-grey background, in a darker version when Windows apps use dark mode.</summary>
+    private void ApplyBackground()
+    {
+        var dark = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+                                     "AppsUseLightTheme", 1) is 0;
+        static System.Windows.Media.Color C(string hex) => (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex);
+        var (start, middle, end) = dark ? ("#1A2433", "#20262F", "#262728") : ("#D2DDEA", "#E2E7EE", "#F2F3F4");
+        Resources["PaneBackground"] = new System.Windows.Media.SolidColorBrush(C(start));
+        Resources["PageBackground"] = new System.Windows.Media.LinearGradientBrush(
+            new System.Windows.Media.GradientStopCollection
+            {
+                new(C(start), 0), new(C(middle), 0.55), new(C(end), 1),
+            }, new Point(0, 0), new Point(1, 0));
     }
 
     private bool _navigating;

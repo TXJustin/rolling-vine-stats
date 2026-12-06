@@ -1,11 +1,28 @@
-<Window x:Class="RollingVineStats.App.MainWindow"
+﻿<Window x:Class="RollingVineStats.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:RollingVineStats.App"
         Title="Rolling Vine Stats" Icon="pack://application:,,,/RollingVineStats.App;component/Assets/AppIcon.ico" Height="820" Width="1380" MinWidth="960" MinHeight="580"
         WindowStartupLocation="CenterScreen">
     <Window.Resources>
-        <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+        <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="pack://application:,,,/RollingVineStats.App;component/Assets/NavIcons.xaml" />
+        </ResourceDictionary.MergedDictionaries>
+        <!-- Blue-grey background: the navigation pane is flat; the page area fades to a near-neutral grey on the right.
+             MainWindow.xaml.cs swaps in darker versions when Windows uses dark mode. -->
+        <SolidColorBrush x:Key="PaneBackground" Color="#D2DDEA" />
+        <LinearGradientBrush x:Key="PageBackground" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#D2DDEA" Offset="0" />
+            <GradientStop Color="#E2E7EE" Offset="0.55" />
+            <GradientStop Color="#F2F3F4" Offset="1" />
+        </LinearGradientBrush>
+        <Style x:Key="NavIcon" TargetType="Image">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="-2,0,12,0" />
+        </Style>
         <!-- Flat, left-aligned buttons that look like navigation entries -->
         <Style x:Key="NavAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Background" Value="Transparent" />
@@ -44,12 +61,15 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        </ResourceDictionary>
     </Window.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="260" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
+        <Border Grid.Column="0" Background="{DynamicResource PaneBackground}" />
+        <Border Grid.Column="1" Background="{DynamicResource PageBackground}" />
 
         <!-- Left navigation pane -->
         <DockPanel Margin="8,14,10,12">
@@ -66,7 +86,7 @@
                          SelectionChanged="Nav_SelectionChanged" Padding="0">
                     <ListBoxItem Tag="2" Style="{StaticResource NavItem}">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE713;" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Margin="0,0,14,0" />
+                            <Image Source="{StaticResource IconTools}" Style="{StaticResource NavIcon}" />
                             <TextBlock Text="Settings" FontSize="14" VerticalAlignment="Center" />
                         </StackPanel>
                     </ListBoxItem>
@@ -78,13 +98,13 @@
                          SelectionChanged="Nav_SelectionChanged" Padding="0">
                     <ListBoxItem Tag="0" Style="{StaticResource NavItem}">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE80F;" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Margin="0,0,14,0" />
+                            <Image Source="{StaticResource IconDashboard}" Style="{StaticResource NavIcon}" />
                             <TextBlock Text="Dashboard" FontSize="14" VerticalAlignment="Center" />
                         </StackPanel>
                     </ListBoxItem>
                     <ListBoxItem Tag="1" Style="{StaticResource NavItem}">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE8FD;" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Margin="0,0,14,0" />
+                            <Image Source="{StaticResource IconItems}" Style="{StaticResource NavIcon}" />
                             <TextBlock Text="Items &amp; Reviews" FontSize="14" VerticalAlignment="Center" />
                         </StackPanel>
                     </ListBoxItem>
@@ -95,14 +115,14 @@
                 <Button x:Name="FetchButton" Style="{StaticResource NavAction}" Click="FetchAmazon_Click"
                         ToolTip="Download this year's itemized report from your Vine account page and import it">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Margin="0,0,14,0" />
+                        <Image Source="{StaticResource IconDownload}" Style="{StaticResource NavIcon}" />
                         <TextBlock Text="Get report from Amazon" FontSize="14" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
                 <Button Style="{StaticResource NavAction}" Click="ImportAmazon_Click"
                         ToolTip="Import an itemized report (.xlsx) you downloaded yourself">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE8B5;" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Margin="0,0,14,0" />
+                        <Image Source="{StaticResource IconSpreadsheet}" Style="{StaticResource NavIcon}" />
                         <TextBlock Text="Import report file…" FontSize="14" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
@@ -111,7 +131,7 @@
                 <Button Style="{StaticResource NavAction}" Click="WriteReview_Click"
                         ToolTip="Open Amazon's Vine reviews page in the review window">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE70F;" FontFamily="{StaticResource IconFont}" FontSize="16" VerticalAlignment="Center" Margin="0,0,14,0" />
+                        <Image Source="{StaticResource IconKeyboard}" Style="{StaticResource NavIcon}" />
                         <TextBlock Text="Write a review…" FontSize="14" VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>

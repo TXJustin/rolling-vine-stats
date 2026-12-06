@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using RollingVineStats.Core;
@@ -43,6 +43,7 @@ internal static class Ui
         if (rating is null)
         {
             border.SetResourceReference(Border.BorderBrushProperty, SystemColors.ControlLightBrushKey);
+            border.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
         }
         else
         {
@@ -80,6 +81,7 @@ internal static class Ui
         if (rating is null)
         {
             border.SetResourceReference(Border.BorderBrushProperty, SystemColors.ControlLightBrushKey);
+            border.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
         }
         else
         {
