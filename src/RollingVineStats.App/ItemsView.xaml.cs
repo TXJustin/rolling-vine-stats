@@ -225,13 +225,7 @@ public partial class ItemsView : UserControl
         DeleteButton.IsEnabled = row.Review is not null;
         var media = ReviewMedia.SavedFiles(_db.Paths.DataFolder, row.Item.Asin);
         MediaLine.Visibility = media.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        var photos = media.Count(f => System.IO.Path.GetExtension(f).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".gif" or ".webp" or ".heic" or ".bmp");
-        var videos = media.Count - photos;
-        MediaRun.Text = "Saved with this review: " + string.Join(" and ", new[]
-        {
-            photos > 0 ? $"{photos} photo{(photos == 1 ? "" : "s")}" : null,
-            videos > 0 ? $"{videos} video{(videos == 1 ? "" : "s")}" : null,
-        }.OfType<string>()) + " · ";
+        MediaRun.Text = "Saved with this review: " + ReviewMedia.Describe(media) + " · ";
         EditorStatus.Text = row.Review switch
         {
             null => "Not reviewed yet.",

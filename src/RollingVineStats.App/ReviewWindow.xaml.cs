@@ -36,6 +36,12 @@ public partial class ReviewWindow : Window
         public string Body { get; set; } = "";
         public bool Dirty { get; set; }
         public string Status { get; set; } = "";
+        /// <summary>Photos and videos chosen in the form this time (original paths).</summary>
+        public List<string> Media { get; } = [];
+        /// <summary>Of those, the ones already given to Amazon's form, so filling again doesn't upload them twice.</summary>
+        public HashSet<string> Attached { get; } = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Of those, the ones already copied into the data folder.</summary>
+        public HashSet<string> Copied { get; } = new(StringComparer.OrdinalIgnoreCase);
     }
 
     private static ReviewWindow? _instance;
@@ -127,28 +133,7 @@ public partial class ReviewWindow : Window
         if (kind == Kind.Review && s is not null)
         {
             core.NavigationCompleted += async (_, _) => await ReadProductNameAsync(s);
-            // Photos and videos added on the review page are also kept in the data folder (see ReviewMedia).
-            if (_db.LoadSettings().SaveReviewMedia)
-                await ReviewMedia.AttachAsync(core, s.Asin, _db.Paths.DataFolder, PickMedia, message => ShowStatus(s, message));
         }
-    }
-
-    /// <summary>The file picker for Amazon's photo/video upload, shown by the app so it can keep copies.</summary>
-    private string[]? PickMedia(bool multiple)
-    {
-        var dlg = new Microsoft.Win32.OpenFileDialog
-        {
-            Title = "Choose photos or videos for your review",
-            Multiselect = multiple,
-            Filter = "Photos and videos|*.jpg;*.jpeg;*.png;*.gif;*.webp;*.heic;*.bmp;*.mp4;*.mov;*.m4v;*.avi;*.wmv;*.webm;*.mkv|All files|*.*",
-        };
-        return dlg.ShowDialog(this) == true ? dlg.FileNames : null;
-    }
-
-    private void ShowStatus(ItemSession s, string message)
-    {
-        s.Status = message;
-        if (_active == s) StatusText.Text = message;
     }
 
     /// <summary>Whether a page may load in a tab of this kind, or should go to another tab.</summary>
@@ -413,8 +398,9 @@ public partial class ReviewWindow : Window
         StatusText.Text = s?.Status ?? "";
         _loading = false;
 
-        foreach (var c in new UIElement[] { FillButton, SaveButton, CopyButton, CancelButton, Stars, TitleBox, BodyBox })
+        foreach (var c in new UIElement[] { FillButton, SaveButton, CopyButton, CancelButton, Stars, TitleBox, BodyBox, AddMediaButton })
             c.IsEnabled = s is not null;
+        ShowMedia();
         ProductLinkText.Visibility = s is null ? Visibility.Collapsed : Visibility.Visible;
         if (s is null)
         {
@@ -447,6 +433,93 @@ public partial class ReviewWindow : Window
         if (s.Target.Item is not null) return s.Target.Item.ProductName;
         if (s.PageProductName is not null) return s.PageProductName;
         return string.IsNullOrEmpty(s.Target.Existing?.ProductName) ? $"Item {s.Asin}" : s.Target.Existing.ProductName;
+    }
+
+    // ------------------------------------------------------------ photos and videos
+
+    private void AddMedia_Click(object sender, RoutedEventArgs e)
+    {
+        if (_active is null) return;
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Choose photos or videos for your review",
+            Multiselect = true,
+            Filter = ReviewMedia.PickerFilter,
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),
+        };
+        if (dlg.ShowDialog(this) != true) return;
+        foreach (var f in dlg.FileNames)
+            if (!_active.Media.Contains(f, StringComparer.OrdinalIgnoreCase)) _active.Media.Add(f);
+        MarkDirty();
+        ShowMedia();
+    }
+
+    private void ShowMedia()
+    {
+        MediaChips.Children.Clear();
+        SavedMediaText.Visibility = Visibility.Collapsed;
+        if (_active is not { } s) return;
+        foreach (var file in s.Media)
+        {
+            var attached = s.Attached.Contains(file);
+            var chip = new DockPanel();
+            if (!attached)
+            {
+                var remove = new Button
+                {
+                    Content = "✕", Padding = new Thickness(6, 0, 6, 0), Margin = new Thickness(6, 0, 0, 0), FontSize = 11,
+                    Background = System.Windows.Media.Brushes.Transparent, BorderThickness = new Thickness(0),
+                    ToolTip = "Remove", VerticalAlignment = VerticalAlignment.Center,
+                };
+                remove.Click += (_, _) => { s.Media.Remove(file); ShowMedia(); };
+                DockPanel.SetDock(remove, Dock.Right);
+                chip.Children.Add(remove);
+            }
+            chip.Children.Add(new TextBlock
+            {
+                Text = (ReviewMedia.IsPhoto(file) ? "🖼 " : "🎬 ") + Path.GetFileName(file) + (attached ? " · attached" : ""),
+                VerticalAlignment = VerticalAlignment.Center, ToolTip = file,
+                MaxWidth = 260, TextTrimming = TextTrimming.CharacterEllipsis,
+            });
+            var border = new Border
+            {
+                Child = chip, CornerRadius = new CornerRadius(4), Padding = new Thickness(8, 3, attached ? 8 : 2, 3),
+                Margin = new Thickness(0, 4, 6, 0), BorderThickness = new Thickness(1),
+            };
+            border.SetResourceReference(Border.BorderBrushProperty, SystemColors.ControlLightBrushKey);
+            border.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
+            MediaChips.Children.Add(border);
+        }
+        var saved = ReviewMedia.SavedFiles(_db.Paths.DataFolder, s.Asin);
+        if (saved.Count > 0)
+        {
+            SavedMediaRun.Text = ReviewMedia.Describe(saved) + " saved ·";
+            SavedMediaText.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void OpenMedia_Click(object sender, RoutedEventArgs e)
+    {
+        if (_active is null) return;
+        var folder = ReviewMedia.MediaFolder(_db.Paths.DataFolder, _active.Asin);
+        if (Directory.Exists(folder))
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
+    }
+
+    /// <summary>Copies the item's new photos and videos into the data folder (if that setting is on), in the background.</summary>
+    private async Task SaveMediaCopiesAsync(ItemSession s)
+    {
+        if (!_db.LoadSettings().SaveReviewMedia) return;
+        var pending = s.Media.Where(f => !s.Copied.Contains(f)).ToList();
+        if (pending.Count == 0) return;
+        var failed = await Task.Run(() => ReviewMedia.SaveCopies(_db.Paths.DataFolder, s.Asin, pending));
+        foreach (var f in pending) s.Copied.Add(f);
+        if (failed > 0)
+        {
+            s.Status += $" {failed} photo/video file{(failed == 1 ? "" : "s")} couldn't be copied into the app's data folder.";
+            if (_active == s) StatusText.Text = s.Status;
+        }
+        if (_active == s) ShowMedia();
     }
 
     private void Field_Changed(object sender, RoutedEventArgs e) => MarkDirty();
@@ -482,6 +555,7 @@ public partial class ReviewWindow : Window
         s.Dirty = false;
         s.Target = _db.FindReviewTarget(s.Asin);
         _changed();
+        _ = SaveMediaCopiesAsync(s);
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)
@@ -512,6 +586,7 @@ public partial class ReviewWindow : Window
         Save(s);
         BrowserTabs.SelectedItem = s.ReviewTab;
         FillButton.IsEnabled = false;
+        string status;
         try
         {
             var json = await core.ExecuteScriptAsync(AmazonPage.FillScript(s.Stars, s.Title.Trim(), s.Body.Trim()));
@@ -519,19 +594,31 @@ public partial class ReviewWindow : Window
             var r = doc.RootElement;
             if (r.ValueKind != JsonValueKind.Object) throw new JsonException("no result");
             var notes = r.GetProperty("notes").EnumerateArray().Select(n => n.GetString()).ToList();
-            StatusText.Text = notes.Count == 0
-                ? "Saved and filled in. Add any photos or videos on Amazon's page, check it over, then click Submit there. Cancel closes this item's tabs when you're done."
+            status = notes.Count == 0
+                ? "Saved and filled in."
                 : "Saved, but part of Amazon's form couldn't be filled: " + string.Join(" ", notes) +
                   " Use Copy to paste it in yourself, and please save the page details (link below) so this can be fixed.";
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or COMException)
         {
-            StatusText.Text = "Saved, but Amazon's form couldn't be filled in (" + ex.Message + "). Use Copy to paste it in yourself.";
+            status = "Saved, but Amazon's form couldn't be filled in (" + ex.Message + "). Use Copy to paste it in yourself.";
         }
-        finally
+
+        // Photos and videos not yet given to this page
+        var pending = s.Media.Where(f => !s.Attached.Contains(f)).ToList();
+        if (pending.Count > 0)
         {
-            FillButton.IsEnabled = _active is not null;
+            var result = await ReviewMedia.AttachToPageAsync(core, pending);
+            foreach (var f in result.Attached) s.Attached.Add(f);
+            if (result.Attached.Count > 0) status += $" Attached {ReviewMedia.Describe(result.Attached)}.";
+            if (result.NotAttached.Count > 0)
+                status += $" Couldn't find Amazon's upload for {ReviewMedia.Describe(result.NotAttached)} " +
+                          $"({string.Join(", ", result.NotAttached.Select(Path.GetFileName))}): add them with the upload button on Amazon's page.";
         }
+        StatusText.Text = status + " Check it over, then click Submit there. Cancel closes this item's tabs when you're done.";
+        s.Status = StatusText.Text;
+        ShowMedia();
+        FillButton.IsEnabled = _active is not null;
     }
 
     private void Copy_Click(object sender, RoutedEventArgs e)

@@ -79,7 +79,7 @@
             <TextBlock Text="Reviews" FontSize="18" FontWeight="SemiBold" Margin="0,24,0,4" />
             <CheckBox x:Name="SaveReviewMedia" Content="Keep a copy of the photos and videos I add to reviews" Margin="0,4" />
             <TextBlock Opacity="0.65" TextWrapping="Wrap" Margin="0,2,0,0"
-                       Text="When you upload photos or videos on Amazon's review page in the review window, the app also saves a copy in its data folder (Review media\ASIN). Turn this off if you keep your own copies; Amazon's upload then works as it does in any browser. Applies to review tabs opened after saving." />
+                       Text="Photos and videos you add in the review window's form are attached to Amazon's form when you fill it. With this on, the app also saves a copy in its data folder (Review media\ASIN). Turn it off if you keep your own copies." />
 
             <TextBlock Text="Data" FontSize="18" FontWeight="SemiBold" Margin="0,24,0,4" />
             <TextBlock x:Name="DataFolderText" TextWrapping="Wrap" Opacity="0.75" Margin="0,0,0,8" />
