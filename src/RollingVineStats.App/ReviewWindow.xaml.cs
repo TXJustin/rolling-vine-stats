@@ -36,6 +36,7 @@ public partial class ReviewWindow : Window
         public string Body { get; set; } = "";
         public bool Dirty { get; set; }
         public string Status { get; set; } = "";
+        public bool FillFailed { get; set; }
         /// <summary>Photos and videos chosen in the form this time (original paths).</summary>
         public List<string> Media { get; } = [];
         /// <summary>Of those, the ones already given to Amazon's form, so filling again doesn't upload them twice.</summary>
@@ -397,6 +398,7 @@ public partial class ReviewWindow : Window
         TitleBox.Text = s?.Title ?? "";
         BodyBox.Text = s?.Body ?? "";
         StatusText.Text = s?.Status ?? "";
+        DiagnoseText.Visibility = s?.FillFailed == true ? Visibility.Visible : Visibility.Collapsed;
         _loading = false;
 
         foreach (var c in new UIElement[] { FillButton, SaveButton, CopyButton, CancelButton, Stars, TitleBox, BodyBox, AddMediaButton })
@@ -588,6 +590,7 @@ public partial class ReviewWindow : Window
         BrowserTabs.SelectedItem = s.ReviewTab;
         FillButton.IsEnabled = false;
         string status;
+        var failed = true;
         try
         {
             var json = await core.ExecuteScriptAsync(AmazonPage.FillScript(s.Stars, s.Title.Trim(), s.Body.Trim()));
@@ -595,10 +598,11 @@ public partial class ReviewWindow : Window
             var r = doc.RootElement;
             if (r.ValueKind != JsonValueKind.Object) throw new JsonException("no result");
             var notes = r.GetProperty("notes").EnumerateArray().Select(n => n.GetString()).ToList();
+            failed = notes.Count > 0;
             status = notes.Count == 0
                 ? "Saved and filled in."
                 : "Saved, but part of Amazon's form couldn't be filled: " + string.Join(" ", notes) +
-                  " Use Copy to paste it in yourself, and please save the page details (link below) so this can be fixed.";
+                  " Use Copy to paste it in yourself.";
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or COMException)
         {
@@ -617,7 +621,10 @@ public partial class ReviewWindow : Window
                           $"({string.Join(", ", result.NotAttached.Select(Path.GetFileName))}): add them with the upload button on Amazon's page.";
         }
         StatusText.Text = status + " Check it over, then click Submit there. Cancel closes this item's tabs when you're done.";
+        if (failed) StatusText.Text += " To help get this fixed, save the page details (link below).";
         s.Status = StatusText.Text;
+        s.FillFailed = failed;
+        DiagnoseText.Visibility = failed ? Visibility.Visible : Visibility.Collapsed;
         ShowMedia();
         FillButton.IsEnabled = _active is not null;
     }
