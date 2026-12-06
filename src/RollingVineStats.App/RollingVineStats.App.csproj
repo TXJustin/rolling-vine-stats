@@ -23,7 +23,7 @@
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <AssemblyTitle>Rolling Vine Stats</AssemblyTitle>
     <Product>Rolling Vine Stats</Product>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <Copyright>Copyright (c) 2026 TXJustin</Copyright>
   </PropertyGroup>
 
