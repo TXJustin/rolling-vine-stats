@@ -173,7 +173,8 @@ public partial class ReviewWindow : Window
             if (s is null) s = Session(productAsin, productUrl: url);
             else if (s.ProductWeb is null) ProductBrowser(s, url);
             else if (s.ProductWeb.CoreWebView2?.Source != url) Navigate(s.ProductWeb, url);
-            BrowserTabs.SelectedItem = s.ProductTab;
+            // From the Vine list, a product click opens the same tabs as "Review item" and, like it, shows the review.
+            BrowserTabs.SelectedItem = from == VineWeb ? s.ReviewTab : s.ProductTab;
         }
         else
         {
