@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using RollingVineStats.Core;
@@ -66,11 +66,21 @@ public partial class DashboardView : UserControl
 
         EtvHeading.Text = $"Estimated taxable value · {today.Year}";
         EtvTiles.Children.Clear();
-        EtvTiles.Children.Add(Ui.Tile($"{today.Year} ETV", StatsCalculator.YearEtv(items, today.Year).ToString("C"),
-            "Calendar year, counted by shipped date", width: 260));
+        EtvTiles.Children.Add(Borderless(Ui.Tile($"{today.Year} ETV", StatsCalculator.YearEtv(items, today.Year).ToString("C"),
+            "Calendar year, counted by shipped date", width: 260)));
         if (today.Month <= 3)
-            EtvTiles.Children.Add(Ui.Tile($"{today.Year - 1} ETV", StatsCalculator.YearEtv(items, today.Year - 1).ToString("C"),
-                "Last year, for tax time", width: 260));
+            EtvTiles.Children.Add(Borderless(Ui.Tile($"{today.Year - 1} ETV", StatsCalculator.YearEtv(items, today.Year - 1).ToString("C"),
+                "Last year, for tax time", width: 260)));
+    }
+
+    /// <summary>The ETV is shown as plain text on the page background, without a card around it.</summary>
+    private static Border Borderless(Border tile)
+    {
+        tile.ClearValue(Border.BackgroundProperty);
+        tile.ClearValue(Border.BorderBrushProperty);
+        tile.BorderThickness = new Thickness(0);
+        tile.Padding = new Thickness(0, 0, 24, 0);
+        return tile;
     }
 
     private static void AddPercentTiles(Panel panel, AppSettings s, WindowStats w, bool round = false)
