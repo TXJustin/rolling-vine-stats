@@ -24,7 +24,7 @@
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <AssemblyTitle>Rolling Vine Stats</AssemblyTitle>
     <Product>Rolling Vine Stats</Product>
-    <Version>1.0.3</Version>
+    <Version>1.1.0</Version>
     <Copyright>Copyright (c) 2026 TXJustin</Copyright>
     <StartupObject>RollingVineStats.App.Program</StartupObject>
   </PropertyGroup>

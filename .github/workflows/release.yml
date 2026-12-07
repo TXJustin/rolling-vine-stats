@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag such as v1.0.3 to build the app and publish it as a GitHub Release with two downloads:
+# Push a tag such as v1.1.0 to build the app and publish it as a GitHub Release with two downloads:
 #   RollingVineStats-Setup.exe  installer (Velopack): Start menu entry, automatic updates
 #   RollingVineStats.exe        standalone exe: no install
 # Installed copies update from the repository that built them (UpdateRepo below), so a fork's

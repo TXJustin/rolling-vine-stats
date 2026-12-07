@@ -65,7 +65,7 @@ To build a single exe like the one on the Releases page:
 dotnet publish src/RollingVineStats.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
 ```
 
-Pushing a tag such as `v1.0.3` makes GitHub Actions build the standalone exe and the installer and publish both as a Release (see `.github/workflows/release.yml`). The installer and automatic updates use [Velopack](https://velopack.io). Installed copies update from the repository that built them, so if you fork this and publish your own releases, your users get your updates. A copy you build yourself with the commands above has automatic updates turned off.
+Pushing a tag such as `v1.1.0` makes GitHub Actions build the standalone exe and the installer and publish both as a Release (see `.github/workflows/release.yml`). The installer and automatic updates use [Velopack](https://velopack.io). Installed copies update from the repository that built them, so if you fork this and publish your own releases, your users get your updates. A copy you build yourself with the commands above has automatic updates turned off.
 
 ### Project layout
 
