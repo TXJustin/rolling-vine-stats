@@ -6,7 +6,7 @@ My coding skills are weak, so AI did all the real work here.  I designed this ar
 
 Why an app instead of a browser extension that you don't have to actually launch and would work on Mac and Linux as well?  See above paragraph, an extension is completely outside my area of knowledge and I'm for sure not going through the process to actually publish an extension to a webstore.
 
-This is a Windows app for Amazon Vine Voices that keeps track of your **rolling 180-day Vine statistics**: how many items you've requested, how many you've reviewed, and where your review rate stands against the Silver and Gold tier minimums. It also shows which orders roll out of the window soon and how that will change your numbers.
+This is a Windows app for Amazon Vine Voices that facilitates submitting Vine reviews, saving copies locally and keeps track of your **rolling 180-day Vine statistics**: how many items you've requested, how many you've reviewed, and where your review rate stands against the Silver and Gold tier minimums. It also allows you to see what your stats would be based upon a configurable number of days items to roll out of the 180 day window.
 
 ![Rolling Vine Stats dashboard (sample data)](docs/dashboard.png)
 
@@ -58,7 +58,7 @@ dotnet test tests/RollingVineStats.Tests
 dotnet run --project src/RollingVineStats.App
 ```
 
-To build a single exe like the one on the Releases page:
+To build a single exe you can keep and run anywhere (it doesn't update itself):
 
 ```powershell
 dotnet publish src/RollingVineStats.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
