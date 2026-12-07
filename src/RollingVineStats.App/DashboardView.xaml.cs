@@ -36,6 +36,14 @@ public partial class DashboardView : UserControl
             $"{w.Requested - w.Reviewed} still to review"));
         AddPercentTiles(CurrentTiles, s, w);
 
+        // Always 14 days ahead, whatever period the projection below is set to.
+        var shortfalls = StatsCalculator.Shortfalls(items, today, s);
+        WarningSection.Visibility = shortfalls.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        WarningHeading.Text = $"With no new activity in {StatsCalculator.WarningDays} days these items will fall below minimum requirements:";
+        WarningList.Children.Clear();
+        foreach (var x in shortfalls)
+            WarningList.Children.Add(new TextBlock { Text = $"{x.Label}: {x.Value}", FontSize = 15, Margin = new Thickness(0, 2, 0, 2) });
+
         DaysBox.Text = s.RollOffDays.ToString();
         var leaving = items.Where(i => i.OrderDate >= w.FirstDay && i.OrderDate < f.After.FirstDay)
             .OrderBy(i => i.OrderDate).ToList();

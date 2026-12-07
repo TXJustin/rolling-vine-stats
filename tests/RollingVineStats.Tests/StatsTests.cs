@@ -83,6 +83,34 @@ public class StatsTests
         Assert.Equal(expected, new AppSettings().GoldItemCount.Rate(count));
 
     [Fact]
+    public void Warning_looks_14_days_ahead_whatever_the_chosen_roll_off_period()
+    {
+        var items = new List<Item>();
+        // 10 reviewed items that roll off on day 9: after the user's 5 days, but within 14.
+        for (var i = 0; i < 10; i++) items.Add(Item(Today.AddDays(-171).ToString("yyyy-MM-dd"), true));
+        for (var i = 0; i < 85; i++) items.Add(Item(Today.AddDays(-i).ToString("yyyy-MM-dd"), i < 76));
+        var s = new AppSettings { RollOffDays = 5 };
+
+        Assert.Equal(95, StatsCalculator.RollOff(items, Today, 180, s.RollOffDays).After.Requested);
+        var warnings = StatsCalculator.Shortfalls(items, Today, s);
+
+        // 85 items is still above the 80 minimum and 89.4% clears Silver's 80%, but not Gold's 90%.
+        Assert.Equal([new Shortfall("Gold review rate", "89.4%")], warnings);
+    }
+
+    [Fact]
+    public void Warning_lists_each_requirement_that_would_be_missed_and_nothing_when_all_is_well()
+    {
+        var few = Enumerable.Range(0, 70).Select(i => Item(Today.AddDays(-i).ToString("yyyy-MM-dd"), i < 50)).ToList();
+        Assert.Equal(
+            [new Shortfall("Gold items requested", "70"), new Shortfall("Silver review rate", "71.4%"), new Shortfall("Gold review rate", "71.4%")],
+            StatsCalculator.Shortfalls(few, Today, new AppSettings()));
+
+        var fine = Enumerable.Range(0, 100).Select(i => Item(Today.AddDays(-i).ToString("yyyy-MM-dd"), true)).ToList();
+        Assert.Empty(StatsCalculator.Shortfalls(fine, Today, new AppSettings()));
+    }
+
+    [Fact]
     public void Percent_display_never_rounds_up_across_a_cutoff()
     {
         Assert.Equal("79.9%", StatsCalculator.FormatPercent(79.96));

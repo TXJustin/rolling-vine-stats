@@ -23,6 +23,13 @@ public partial class MainWindow : Window
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         Closed += (_, _) => SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
 
+        // Windows and the 14-day warning count from today, so recalculate when the date changes (also after sleep).
+        var shownDay = DateTime.Today;
+        var dayTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        dayTimer.Tick += (_, _) => { if (DateTime.Today != shownDay) { shownDay = DateTime.Today; RefreshAll(); } };
+        dayTimer.Start();
+        Closed += (_, _) => dayTimer.Stop();
+
         // Automatic report download: shortly after start-up, then checked every 15 minutes while the app is open.
         _autoTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(15) };
         _autoTimer.Tick += async (_, _) => await FetchIfDueAsync();

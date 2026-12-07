@@ -8,8 +8,32 @@ public sealed record WindowStats(DateOnly AsOf, DateOnly FirstDay, int Requested
 
 public sealed record RollOffForecast(int Days, int Leaving, int LeavingReviewed, WindowStats After);
 
+/// <summary>A requirement that would be missed: "Gold items requested" and "78".</summary>
+public sealed record Shortfall(string Label, string Value);
+
 public static class StatsCalculator
 {
+    /// <summary>How far ahead the dashboard's warning looks, whatever roll-off period the user has chosen.</summary>
+    public const int WarningDays = 14;
+
+    /// <summary>
+    /// The requirements that would be below their minimum (the red cutoff) <paramref name="days"/> days from now
+    /// if nothing new were requested or reviewed.
+    /// </summary>
+    public static IReadOnlyList<Shortfall> Shortfalls(IReadOnlyCollection<Item> items, DateOnly today, AppSettings s, int days = WarningDays)
+    {
+        var after = RollOff(items, today, s.WindowDays, days).After;
+        var list = new List<Shortfall>();
+        if (s.GoldItemCount.Rate(after.Requested) == Rating.Red)
+            list.Add(new("Gold items requested", after.Requested.ToString()));
+        if (after.Percent is { } p)
+        {
+            if (s.SilverPercent.Rate(p) == Rating.Red) list.Add(new("Silver review rate", FormatPercent(p)));
+            if (s.GoldPercent.Rate(p) == Rating.Red) list.Add(new("Gold review rate", FormatPercent(p)));
+        }
+        return list;
+    }
+
     /// <summary>
     /// Items count in the window when their order date is within the last <paramref name="windowDays"/> days,
     /// including <paramref name="asOf"/> itself (so a 180-day window is asOf-179 … asOf).
