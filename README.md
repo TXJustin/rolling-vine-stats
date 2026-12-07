@@ -4,7 +4,7 @@ With the rolling 180 day Vine window, it occurs to me that this can catch you by
 
 My coding skills are weak, so AI did all the real work here.  I designed this around what I wanted and as the sole target audience, it met my needs.  I was talking about the upcoming changes to a friend that used to be in Vine and the app and he thought I should share it, so it was changed and many items that were hard coded are now options that can be configured for someone's own preferences.  Remember, AI can make mistakes, and I can make even more, so the code is there for you to review.  Use it as it exists, fork and modify it, or take the concepts and implement them in your own way and create a totally new app.
 
-Why an app instead of a browser extension that you don't have to actually launch?  See above paragraph, an extension is completely outside my area of knowledge and I'm for sure not going through the process to actually publish an extension to a webstore.
+Why an app instead of a browser extension that you don't have to actually launch and would work on Mac and Linux as well?  See above paragraph, an extension is completely outside my area of knowledge and I'm for sure not going through the process to actually publish an extension to a webstore.
 
 This is a Windows app for Amazon Vine Voices that keeps track of your **rolling 180-day Vine statistics**: how many items you've requested, how many you've reviewed, and where your review rate stands against the Silver and Gold tier minimums. It also shows which orders roll out of the window soon and how that will change your numbers.
 
