@@ -25,12 +25,11 @@ This is a Windows app for Amazon Vine Voices that keeps track of your **rolling 
 
 ## Download and run
 
-Go to [**Releases**](../../releases/latest). There are two downloads; pick one:
+Go to [**Releases**](../../releases/latest). Download **`RollingVineStats-Setup.exe`** and run it.
 
-- **`RollingVineStats-Setup.exe` (recommended): installer.** Installs for your Windows user only (no administrator password needed), adds Start menu and desktop shortcuts, and keeps itself up to date: when a new version is released, it downloads in the background and installs the next time you close the app (or right away, with **Restart to update**). Uninstall from **Settings → Apps → Installed apps**.
-- **`RollingVineStats.exe`: standalone exe.** No install, just run it. It doesn't update itself; download new versions from Releases yourself. Your data is still stored in `Documents\Rolling Vine Stats` (see below), so replacing the exe with a newer one keeps everything.
+- **Installer.** Installs for your Windows user only (no administrator password needed), adds Start menu and desktop shortcuts, and keeps itself up to date: when a new version is released, it downloads in the background and installs the next time you close the app (or right away, with **Restart to update**). Uninstall from **Settings → Apps → Installed apps**.
 
-You don't need to install .NET first with either one.
+You don't need to install .NET first.
 
 Windows SmartScreen may say *"Windows protected your PC"*, because the files aren't code-signed. If that's acceptable to you, click **More info → Run anyway**.
 
@@ -42,7 +41,7 @@ Windows SmartScreen may say *"Windows protected your PC"*, because the files are
 - **Amazon sign-in (the app's own browser profile):** `%LOCALAPPDATA%\Rolling Vine Stats\Browser`. This profile is separate from your normal Edge or Chrome sign-ins.
 - **The installed app itself:** `%LOCALAPPDATA%\RollingVineStats`. Uninstalling removes this folder but leaves your data in Documents.
 
-Settings → About shows which version you have and whether it's the installed or the standalone copy.
+Settings → About shows which version you have and whether it's the installed copy or one you built yourself.
 
 ### Signing in to Amazon
 
@@ -65,7 +64,7 @@ To build a single exe like the one on the Releases page:
 dotnet publish src/RollingVineStats.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
 ```
 
-Pushing a tag such as `v1.1.0` makes GitHub Actions build the standalone exe and the installer and publish both as a Release (see `.github/workflows/release.yml`). The installer and automatic updates use [Velopack](https://velopack.io). Installed copies update from the repository that built them, so if you fork this and publish your own releases, your users get your updates. A copy you build yourself with the commands above has automatic updates turned off.
+Pushing a tag such as `v1.1.0` makes GitHub Actions build the installer and publish it as a Release (see `.github/workflows/release.yml`). The installer and automatic updates use [Velopack](https://velopack.io). Installed copies update from the repository that built them, so if you fork this and publish your own releases, your users get your updates. A copy you build yourself with the commands above has automatic updates turned off.
 
 ### Project layout
 

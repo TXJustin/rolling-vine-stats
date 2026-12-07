@@ -21,7 +21,7 @@ public partial class SettingsView : UserControl
         var version = installedVersion ?? typeof(SettingsView).Assembly.GetName().Version?.ToString(3);
         VersionText.Text = installedVersion is not null
             ? $"Rolling Vine Stats {version}. Installed copy: updates download automatically."
-            : $"Rolling Vine Stats {version}. Standalone copy: download new versions from the Releases page on GitHub.";
+            : $"Rolling Vine Stats {version}. This copy doesn't update itself; the installer from the Releases page on GitHub does.";
         _db = db; _changed = changed; Load(db.LoadSettings());
         DataFolderText.Text = $"Everything is kept in {db.Paths.DataFolder}: the database, daily backups, downloaded Amazon reports, photos and videos you added to reviews, and words added to the dictionary.";
     }

@@ -6,7 +6,7 @@ using Velopack.Sources;
 namespace RollingVineStats.App;
 
 /// <summary>
-/// Automatic updates for the installed app (not the standalone exe). Updates come from the GitHub repository that
+/// Automatic updates for the installed app (not a copy run without installing). Updates come from the GitHub repository that
 /// built this copy: the release workflow stamps it in, so a fork's builds update from the fork, and a build made
 /// by hand has no update source at all. RVS_UPDATE_SOURCE (a folder or a GitHub URL) overrides it for testing.
 /// </summary>
@@ -17,7 +17,7 @@ public sealed class AppUpdater
 
     private AppUpdater(UpdateManager manager) => _manager = manager;
 
-    /// <summary>Null when this copy can't update itself (standalone exe, or built without an update source).</summary>
+    /// <summary>Null when this copy can't update itself (not installed, or built without an update source).</summary>
     public static AppUpdater? Create()
     {
         try

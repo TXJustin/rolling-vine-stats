@@ -1,8 +1,7 @@
 name: Release
 
-# Push a tag such as v1.1.0 to build the app and publish it as a GitHub Release with two downloads:
+# Push a tag such as v1.1.0 to build the app and publish it as a GitHub Release:
 #   RollingVineStats-Setup.exe  installer (Velopack): Start menu entry, automatic updates
-#   RollingVineStats.exe        standalone exe: no install
 # Installed copies update from the repository that built them (UpdateRepo below), so a fork's
 # releases update the fork's users and never the original's.
 on:
@@ -36,16 +35,6 @@ jobs:
           $v = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '0.0.0-dev' }
           "number=$v" >> $env:GITHUB_OUTPUT
 
-      - name: Publish standalone exe
-        shell: pwsh
-        run: |
-          dotnet publish src/RollingVineStats.App -c Release -r win-x64 --self-contained true `
-            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-            -p:EnableCompressionInSingleFile=true -p:DebugType=none `
-            -p:Version=${{ steps.version.outputs.number }} -o publish
-          New-Item -ItemType Directory -Force release | Out-Null
-          Move-Item publish/RollingVineStats.App.exe release/RollingVineStats.exe
-
       - name: Publish app for the installer
         shell: pwsh
         run: |
@@ -65,8 +54,9 @@ jobs:
           vpk pack --packId RollingVineStats --packVersion ${{ steps.version.outputs.number }} --packDir installer-app `
             --mainExe RollingVineStats.App.exe --packTitle "Rolling Vine Stats" --packAuthors "${{ github.repository_owner }}" `
             --icon src/RollingVineStats.App/Assets/AppIcon.ico -o velopack
+          New-Item -ItemType Directory -Force release | Out-Null
           Copy-Item velopack/RollingVineStats-win-Setup.exe release/RollingVineStats-Setup.exe
-          # The update feed and packages the installed app reads (the portable zip is left out: the standalone exe covers that)
+          # The update feed and packages the installed app reads (the portable zip is left out)
           Copy-Item velopack/releases.win.json, velopack/RELEASES release/
           Get-ChildItem velopack -Filter "RollingVineStats-${{ steps.version.outputs.number }}-*.nupkg" | Copy-Item -Destination release/
           Get-ChildItem release
@@ -85,5 +75,4 @@ jobs:
           generate_release_notes: true
           body: |
             **Download `RollingVineStats-Setup.exe`** to install the app with a Start menu entry and automatic updates.
-            Or download `RollingVineStats.exe` to run it without installing (updates are then manual).
             Windows may warn that the file is from an unknown publisher: click **More info → Run anyway**.
