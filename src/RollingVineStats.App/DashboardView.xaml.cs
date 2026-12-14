@@ -52,12 +52,13 @@ public partial class DashboardView : UserControl
             : $"{f.Leaving} item{(f.Leaving == 1 ? "" : "s")} roll off by {f.After.AsOf:MM/dd/yyyy} " +
               $"({f.LeavingReviewed} reviewed, {f.Leaving - f.LeavingReviewed} not). " +
               "If you request and review nothing new, you'd then have:";
-        // A stat that's red at the end of the period may have gone red sooner: every day is checked, and if so the
-        // stat is drawn as a starburst saying which day.
-        string? Warning(Requirement r) =>
-            StatsCalculator.IsRed(s, r, f.After) && StatsCalculator.FirstRedDay(items, today, s, r, s.RollOffDays) is { } d && d < s.RollOffDays
-                ? $"Warning: This occurs on day {d}"
-                : null;
+        // Every day of the period is checked. A stat that's red at the end but went red sooner, or that dips below its
+        // minimum and comes back up before the end, is drawn as a starburst saying which day.
+        string? Warning(Requirement r)
+        {
+            if (StatsCalculator.FirstRedDay(items, today, s, r, s.RollOffDays) is not { } d || d == s.RollOffDays) return null;
+            return StatsCalculator.IsRed(s, r, f.After) ? $"Warning: This occurs on day {d}" : $"Warning: Below minimum on day {d}";
+        }
         ForecastTiles.Children.Clear();
         ForecastTiles.Children.Add(Ui.Circle("Items requested", f.After.Requested.ToString(), "",
             s.GoldItemCount.Rate(f.After.Requested), tier: "Gold tier", warning: Warning(Requirement.GoldItems)));
@@ -65,6 +66,7 @@ public partial class DashboardView : UserControl
             $"{f.After.Requested - f.After.Reviewed} still to review"));
         AddPercentTiles(ForecastTiles, s, f.After, round: true, warning: Warning);
         ShowRemedies(s, f.After);
+        RemedyHeading.Text = $"Remediation - for your {s.RollOffDays} day projection:";
 
         LeavingList.Children.Clear();
         foreach (var i in leaving)
@@ -129,14 +131,14 @@ public partial class DashboardView : UserControl
         if (StatsCalculator.IsRed(s, Requirement.GoldItems, after))
         {
             var n = StatsCalculator.ItemsToRequest(s, after);
-            Add(n, $" item{(n == 1 ? " needs" : "s need")} to be requested to rise above your configured threshold of {Num(s.GoldItemCount.RedBelow)} items.");
+            Add(n, $" item{(n == 1 ? " needs" : "s need")} to be requested to reach your configured threshold of {Num(s.GoldItemCount.RedBelow)} items.");
         }
         foreach (var (r, tier) in new[] { (Requirement.SilverRate, "Silver"), (Requirement.GoldRate, "Gold") })
         {
             if (!StatsCalculator.IsRed(s, r, after)) continue;
             var threshold = Num(s.ThresholdFor(r).RedBelow);
             if (StatsCalculator.ReviewsNeeded(s, r, after) is { } n)
-                Add(n, $" item{(n == 1 ? " needs a review" : "s need reviews")} to rise above your configured {tier} threshold of {threshold}%.");
+                Add(n, $" item{(n == 1 ? " needs a review" : "s need reviews")} to reach your configured {tier} threshold of {threshold}%.");
             else
                 RemedyList.Children.Add(new TextBlock { FontSize = 14, TextWrapping = TextWrapping.Wrap,
                     Text = $"Reviewing every item still wouldn't reach your configured {tier} threshold of {threshold}%." });

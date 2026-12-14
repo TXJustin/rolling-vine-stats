@@ -126,6 +126,20 @@ public class StatsTests
     }
 
     [Fact]
+    public void First_red_day_catches_a_rate_that_dips_and_recovers()
+    {
+        var items = new List<Item>();
+        for (var i = 0; i < 10; i++) items.Add(Item(Today.AddDays(-176).ToString("yyyy-MM-dd"), true));  // leave on day 4
+        for (var i = 0; i < 10; i++) items.Add(Item(Today.AddDays(-173).ToString("yyyy-MM-dd"), false)); // leave on day 7
+        for (var i = 0; i < 80; i++) items.Add(Item(Today.AddDays(-i).ToString("yyyy-MM-dd"), i < 71));
+        var s = new AppSettings();
+
+        // 81% today, 78.9% from day 4, 88.8% from day 7.
+        Assert.Equal(4, StatsCalculator.FirstRedDay(items, Today, s, Requirement.SilverRate, 10));
+        Assert.False(StatsCalculator.IsRed(s, Requirement.SilverRate, StatsCalculator.RollOff(items, Today, 180, 10).After));
+    }
+
+    [Fact]
     public void Remediation_counts_what_it_takes_to_get_out_of_red()
     {
         var s = new AppSettings(); // red below 80 items, 80% Silver, 90% Gold
