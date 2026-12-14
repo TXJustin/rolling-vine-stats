@@ -111,6 +111,33 @@ public class StatsTests
     }
 
     [Fact]
+    public void First_red_day_finds_the_day_a_requirement_drops_below_its_minimum()
+    {
+        var items = new List<Item>();
+        // 10 reviewed items roll off on day 9, taking the rate from 90.5% to 89.4%.
+        for (var i = 0; i < 10; i++) items.Add(Item(Today.AddDays(-171).ToString("yyyy-MM-dd"), true));
+        for (var i = 0; i < 85; i++) items.Add(Item(Today.AddDays(-i).ToString("yyyy-MM-dd"), i < 76));
+        var s = new AppSettings();
+
+        Assert.Equal(9, StatsCalculator.FirstRedDay(items, Today, s, Requirement.GoldRate, 20));
+        Assert.Null(StatsCalculator.FirstRedDay(items, Today, s, Requirement.GoldRate, 8));
+        Assert.Null(StatsCalculator.FirstRedDay(items, Today, s, Requirement.SilverRate, 20));
+        Assert.Null(StatsCalculator.FirstRedDay(items, Today, s, Requirement.GoldItems, 20));
+    }
+
+    [Fact]
+    public void Remediation_counts_what_it_takes_to_get_out_of_red()
+    {
+        var s = new AppSettings(); // red below 80 items, 80% Silver, 90% Gold
+        var w = new WindowStats(Today, Today.AddDays(-179), Requested: 70, Reviewed: 50); // 71.4%
+
+        Assert.Equal(10, StatsCalculator.ItemsToRequest(s, w));
+        Assert.Equal(6, StatsCalculator.ReviewsNeeded(s, Requirement.SilverRate, w));  // 56 / 70 = 80.0%
+        Assert.Equal(13, StatsCalculator.ReviewsNeeded(s, Requirement.GoldRate, w));   // 63 / 70 = 90.0%
+        Assert.Equal(0, StatsCalculator.ItemsToRequest(s, w with { Requested = 85 }));
+    }
+
+    [Fact]
     public void Percent_display_never_rounds_up_across_a_cutoff()
     {
         Assert.Equal("79.9%", StatsCalculator.FormatPercent(79.96));

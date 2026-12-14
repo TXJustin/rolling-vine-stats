@@ -55,8 +55,12 @@ internal static class Ui
         return border;
     }
 
-    /// <summary>A round version of <see cref="Tile"/>, used for projected (not current) numbers.</summary>
-    public static Border Circle(string label, string value, string caption, Rating? rating = null, double size = 190, string? tier = null)
+    /// <summary>
+    /// A round version of <see cref="Tile"/>, used for projected (not current) numbers. With a
+    /// <paramref name="warning"/>, it's drawn as a starburst with the warning on top.
+    /// </summary>
+    public static FrameworkElement Circle(string label, string value, string caption, Rating? rating = null, double size = 190,
+        string? tier = null, string? warning = null)
     {
         var p = rating is null ? default : Palette[(int)rating.Value];
         var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Width = size * 0.74 };
@@ -65,11 +69,33 @@ internal static class Ui
             Text = text, FontSize = fontSize, FontWeight = weight, Opacity = opacity,
             TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap,
         };
+        if (warning is not null) stack.Children.Add(T(warning, 11.5, FontWeights.Bold));
         stack.Children.Add(T(label, 13, FontWeights.SemiBold, 0.85));
         if (tier is not null) { var t = T(tier, 11, FontWeights.Normal, 0.75); t.FontStyle = FontStyles.Italic; stack.Children.Add(t); }
         stack.Children.Add(T(value, 30, FontWeights.Bold));
         if (rating is not null) stack.Children.Add(T(p.Word, 12, FontWeights.SemiBold));
         if (caption.Length > 0) stack.Children.Add(T(caption, 11, FontWeights.Normal, 0.75));
+
+        if (warning is not null)
+        {
+            if (rating is not null) foreach (var tb in stack.Children.OfType<TextBlock>()) tb.Foreground = p.Fore;
+            var big = size + 30; // the points take room, so the burst is a little bigger than a circle
+            return new Grid
+            {
+                Width = big, Height = big, Margin = new Thickness(-15, -15, 1, -3),
+                Children =
+                {
+                    new System.Windows.Shapes.Path
+                    {
+                        Data = Burst(big / 2, points: 22, inner: 0.86),
+                        Fill = rating is null ? Brushes.Transparent : p.Back,
+                        Stroke = rating is null ? Brushes.Gray : p.Edge,
+                        StrokeThickness = 3.5, StrokeLineJoin = PenLineJoin.Round,
+                    },
+                    stack,
+                },
+            };
+        }
 
         var border = new Border
         {
@@ -90,6 +116,26 @@ internal static class Ui
             foreach (var tb in stack.Children.OfType<TextBlock>()) tb.Foreground = p.Fore;
         }
         return border;
+    }
+
+    /// <summary>A star with many short points, centered in a square of side 2 × <paramref name="radius"/>.</summary>
+    private static Geometry Burst(double radius, int points, double inner)
+    {
+        var g = new StreamGeometry();
+        using (var ctx = g.Open())
+        {
+            var outer = radius - 2;
+            for (var i = 0; i < points * 2; i++)
+            {
+                var r = i % 2 == 0 ? outer : outer * inner;
+                var a = Math.PI * i / points - Math.PI / 2;
+                var pt = new Point(radius + r * Math.Cos(a), radius + r * Math.Sin(a));
+                if (i == 0) ctx.BeginFigure(pt, isFilled: true, isClosed: true);
+                else ctx.LineTo(pt, isStroked: true, isSmoothJoin: true);
+            }
+        }
+        g.Freeze();
+        return g;
     }
 
     public static TextBlock Heading(string text, double top = 8) =>

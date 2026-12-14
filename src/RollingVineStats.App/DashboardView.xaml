@@ -47,6 +47,11 @@
             </StackPanel>
             <TextBlock x:Name="RollSummary" Opacity="0.8" Margin="0,0,0,10" TextWrapping="Wrap" />
             <WrapPanel x:Name="ForecastTiles" />
+            <!-- Shown only when a projected stat is red: what it would take to get it out of red. -->
+            <StackPanel x:Name="RemedySection" Visibility="Collapsed" Margin="0,2,0,12">
+                <TextBlock Text="Remediation" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4" />
+                <StackPanel x:Name="RemedyList" />
+            </StackPanel>
             <StackPanel x:Name="LeavingList" Margin="0,4,0,0" />
 
             <TextBlock x:Name="EtvHeading" FontSize="18" FontWeight="SemiBold" Margin="0,18,0,8" />

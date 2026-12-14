@@ -11,8 +11,55 @@ public sealed record RollOffForecast(int Days, int Leaving, int LeavingReviewed,
 /// <summary>A requirement that would be missed: "Gold items requested" and "78".</summary>
 public sealed record Shortfall(string Label, string Value);
 
+/// <summary>The three requirements the dashboard rates.</summary>
+public enum Requirement { GoldItems, SilverRate, GoldRate }
+
 public static class StatsCalculator
 {
+    public static Threshold ThresholdFor(this AppSettings s, Requirement r) => r switch
+    {
+        Requirement.GoldItems => s.GoldItemCount,
+        Requirement.SilverRate => s.SilverPercent,
+        _ => s.GoldPercent,
+    };
+
+    /// <summary>True when the window is below the requirement's minimum (red). A rate with no items isn't rated.</summary>
+    public static bool IsRed(AppSettings s, Requirement r, WindowStats w) => r == Requirement.GoldItems
+        ? s.GoldItemCount.Rate(w.Requested) == Rating.Red
+        : w.Percent is { } p && s.ThresholdFor(r).Rate(p) == Rating.Red;
+
+    /// <summary>
+    /// The first day, 1 … <paramref name="days"/>, on which the requirement would be below its minimum if nothing new
+    /// were requested or reviewed; null if it never is. Every day is checked: a rate can dip below and come back up.
+    /// </summary>
+    public static int? FirstRedDay(IReadOnlyCollection<Item> items, DateOnly today, AppSettings s, Requirement r, int days)
+    {
+        for (var d = 1; d <= days; d++)
+            if (IsRed(s, r, RollOff(items, today, s.WindowDays, d).After)) return d;
+        return null;
+    }
+
+    /// <summary>How many more items would have to be requested for the count to reach its minimum (0 if it already does).</summary>
+    public static int ItemsToRequest(AppSettings s, WindowStats w)
+    {
+        var n = 0;
+        while (s.GoldItemCount.Rate(w.Requested + n) == Rating.Red) n++;
+        return n;
+    }
+
+    /// <summary>
+    /// How many of the window's unreviewed items would have to be reviewed for the rate to reach its minimum
+    /// (0 if it already does; null if even reviewing them all wouldn't).
+    /// </summary>
+    public static int? ReviewsNeeded(AppSettings s, Requirement r, WindowStats w)
+    {
+        if (w.Requested == 0) return 0;
+        var t = s.ThresholdFor(r);
+        for (var n = 0; w.Reviewed + n <= w.Requested; n++)
+            if (t.Rate(100.0 * (w.Reviewed + n) / w.Requested) != Rating.Red) return n;
+        return null;
+    }
+
     /// <summary>How far ahead the dashboard's warning looks, whatever roll-off period the user has chosen.</summary>
     public const int WarningDays = 14;
 

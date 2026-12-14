@@ -52,12 +52,19 @@ public partial class DashboardView : UserControl
             : $"{f.Leaving} item{(f.Leaving == 1 ? "" : "s")} roll off by {f.After.AsOf:MM/dd/yyyy} " +
               $"({f.LeavingReviewed} reviewed, {f.Leaving - f.LeavingReviewed} not). " +
               "If you request and review nothing new, you'd then have:";
+        // A stat that's red at the end of the period may have gone red sooner: every day is checked, and if so the
+        // stat is drawn as a starburst saying which day.
+        string? Warning(Requirement r) =>
+            StatsCalculator.IsRed(s, r, f.After) && StatsCalculator.FirstRedDay(items, today, s, r, s.RollOffDays) is { } d && d < s.RollOffDays
+                ? $"Warning: This occurs on day {d}"
+                : null;
         ForecastTiles.Children.Clear();
         ForecastTiles.Children.Add(Ui.Circle("Items requested", f.After.Requested.ToString(), "",
-            s.GoldItemCount.Rate(f.After.Requested), tier: "Gold tier"));
+            s.GoldItemCount.Rate(f.After.Requested), tier: "Gold tier", warning: Warning(Requirement.GoldItems)));
         ForecastTiles.Children.Add(Ui.Circle("Items reviewed", f.After.Reviewed.ToString(),
             $"{f.After.Requested - f.After.Reviewed} still to review"));
-        AddPercentTiles(ForecastTiles, s, f.After, round: true);
+        AddPercentTiles(ForecastTiles, s, f.After, round: true, warning: Warning);
+        ShowRemedies(s, f.After);
 
         LeavingList.Children.Clear();
         foreach (var i in leaving)
@@ -91,18 +98,50 @@ public partial class DashboardView : UserControl
         return tile;
     }
 
-    private static void AddPercentTiles(Panel panel, AppSettings s, WindowStats w, bool round = false)
+    private static void AddPercentTiles(Panel panel, AppSettings s, WindowStats w, bool round = false,
+        Func<Requirement, string?>? warning = null)
     {
-        Border Make(string value, string caption, Rating? rating, string? tier) => round
-            ? Ui.Circle("Review rate", value, caption, rating, tier: tier)
+        FrameworkElement Make(string value, string caption, Rating? rating, string? tier, Requirement? r) => round
+            ? Ui.Circle("Review rate", value, caption, rating, tier: tier, warning: r is { } x ? warning?.Invoke(x) : null)
             : Ui.Tile("Review rate", value, caption, rating, tier: tier);
         if (w.Percent is null)
         {
-            panel.Children.Add(Make("—", "No items in the window", null, null));
+            panel.Children.Add(Make("—", "No items in the window", null, null, null));
             return;
         }
-        panel.Children.Add(Make(Ui.Pct(w.Percent), "", s.SilverPercent.Rate(w.Percent.Value), "Silver tier"));
-        panel.Children.Add(Make(Ui.Pct(w.Percent), "", s.GoldPercent.Rate(w.Percent.Value), "Gold tier"));
+        panel.Children.Add(Make(Ui.Pct(w.Percent), "", s.SilverPercent.Rate(w.Percent.Value), "Silver tier", Requirement.SilverRate));
+        panel.Children.Add(Make(Ui.Pct(w.Percent), "", s.GoldPercent.Rate(w.Percent.Value), "Gold tier", Requirement.GoldRate));
+    }
+
+    /// <summary>For each projected stat that's red, what it would take to bring it up to the user's red cutoff.</summary>
+    private void ShowRemedies(AppSettings s, WindowStats after)
+    {
+        RemedyList.Children.Clear();
+        void Add(int n, string rest)
+        {
+            var tb = new TextBlock { FontSize = 14, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2) };
+            tb.Inlines.Add(new System.Windows.Documents.Bold(new System.Windows.Documents.Run(n.ToString())));
+            tb.Inlines.Add(new System.Windows.Documents.Run(rest));
+            RemedyList.Children.Add(tb);
+        }
+        static string Num(double v) => v.ToString("0.##");
+
+        if (StatsCalculator.IsRed(s, Requirement.GoldItems, after))
+        {
+            var n = StatsCalculator.ItemsToRequest(s, after);
+            Add(n, $" item{(n == 1 ? " needs" : "s need")} to be requested to rise above your configured threshold of {Num(s.GoldItemCount.RedBelow)} items.");
+        }
+        foreach (var (r, tier) in new[] { (Requirement.SilverRate, "Silver"), (Requirement.GoldRate, "Gold") })
+        {
+            if (!StatsCalculator.IsRed(s, r, after)) continue;
+            var threshold = Num(s.ThresholdFor(r).RedBelow);
+            if (StatsCalculator.ReviewsNeeded(s, r, after) is { } n)
+                Add(n, $" item{(n == 1 ? " needs a review" : "s need reviews")} to rise above your configured {tier} threshold of {threshold}%.");
+            else
+                RemedyList.Children.Add(new TextBlock { FontSize = 14, TextWrapping = TextWrapping.Wrap,
+                    Text = $"Reviewing every item still wouldn't reach your configured {tier} threshold of {threshold}%." });
+        }
+        RemedySection.Visibility = RemedyList.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void SetDays(int days)
