@@ -8,8 +8,33 @@ public sealed record WindowStats(DateOnly AsOf, DateOnly FirstDay, int Requested
 
 public sealed record RollOffForecast(int Days, int Leaving, int LeavingReviewed, WindowStats After);
 
-/// <summary>A requirement that would be missed: "Gold items requested" and "78".</summary>
-public sealed record Shortfall(string Label, string Value);
+/// <summary>
+/// A requirement that would drop below Amazon's minimum: on <see cref="FirstDay"/> it would be <see cref="ValueThen"/>;
+/// at the end of the period it would be <see cref="ValueAtEnd"/>, still below the minimum or (after a dip) back above it.
+/// </summary>
+public sealed record Shortfall(Requirement Requirement, string Label, int FirstDay, string ValueThen, bool BelowAtEnd, string ValueAtEnd);
+
+/// <summary>
+/// Amazon Vine's own requirements over its 180-day window: 80% reviewed to stay in the program, and for Gold
+/// 90% reviewed and at least 80 items requested. Unlike the colors, these aren't user settings: if Amazon
+/// changes its rules, change them here.
+/// </summary>
+public static class AmazonRules
+{
+    public const int WindowDays = 180;
+    public const double SilverPercent = 80;
+    public const double GoldPercent = 90;
+    public const int GoldItems = 80;
+
+    /// <summary>Settings whose red cut-offs are exactly Amazon's minimums, for the calculations that take settings.</summary>
+    public static readonly AppSettings Minimums = new()
+    {
+        WindowDays = WindowDays,
+        SilverPercent = new(SilverPercent, SilverPercent),
+        GoldPercent = new(GoldPercent, GoldPercent),
+        GoldItemCount = new(GoldItems, GoldItems),
+    };
+}
 
 /// <summary>The three requirements the dashboard rates.</summary>
 public enum Requirement { GoldItems, SilverRate, GoldRate }
@@ -60,23 +85,25 @@ public static class StatsCalculator
         return null;
     }
 
-    /// <summary>How far ahead the dashboard's warning looks, whatever roll-off period the user has chosen.</summary>
+    /// <summary>How far ahead the dashboard's safety check looks, whatever roll-off period the user has chosen.</summary>
     public const int WarningDays = 14;
 
     /// <summary>
-    /// The requirements that would be below their minimum (the red cutoff) <paramref name="days"/> days from now
-    /// if nothing new were requested or reviewed.
+    /// The requirements that would drop below Amazon's minimums on any day in the next <paramref name="days"/> days if
+    /// nothing new were requested or reviewed, including ones that dip below and come back up before the end.
+    /// Always Amazon's rules, never the user's color settings.
     /// </summary>
-    public static IReadOnlyList<Shortfall> Shortfalls(IReadOnlyCollection<Item> items, DateOnly today, AppSettings s, int days = WarningDays)
+    public static IReadOnlyList<Shortfall> Shortfalls(IReadOnlyCollection<Item> items, DateOnly today, int days = WarningDays)
     {
-        var after = RollOff(items, today, s.WindowDays, days).After;
+        var s = AmazonRules.Minimums;
+        var end = RollOff(items, today, s.WindowDays, days).After;
         var list = new List<Shortfall>();
-        if (s.GoldItemCount.Rate(after.Requested) == Rating.Red)
-            list.Add(new("Gold items requested", after.Requested.ToString()));
-        if (after.Percent is { } p)
+        foreach (var (r, label) in new[] { (Requirement.GoldItems, "Gold items requested"), (Requirement.SilverRate, "Silver review rate"), (Requirement.GoldRate, "Gold review rate") })
         {
-            if (s.SilverPercent.Rate(p) == Rating.Red) list.Add(new("Silver review rate", FormatPercent(p)));
-            if (s.GoldPercent.Rate(p) == Rating.Red) list.Add(new("Gold review rate", FormatPercent(p)));
+            if (FirstRedDay(items, today, s, r, days) is not { } day) continue;
+            var then = RollOff(items, today, s.WindowDays, day).After;
+            string Value(WindowStats w) => r == Requirement.GoldItems ? w.Requested.ToString() : FormatPercent(w.Percent);
+            list.Add(new Shortfall(r, label, day, Value(then), IsRed(s, r, end), Value(end)));
         }
         return list;
     }

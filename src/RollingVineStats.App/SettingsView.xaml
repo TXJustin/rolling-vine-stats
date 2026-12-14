@@ -21,22 +21,25 @@
                 </Grid.RowDefinitions>
                 <TextBlock Grid.Row="0" Text="Silver tier review %" VerticalAlignment="Center" />
                 <TextBlock Grid.Row="0" Grid.Column="1" Text="red below" VerticalAlignment="Center" Margin="0,0,8,0" />
-                <TextBox Grid.Row="0" Grid.Column="2" x:Name="SilverRed" Margin="0,4" />
+                <TextBox Grid.Row="0" Grid.Column="2" x:Name="SilverRed" Margin="0,4" TextChanged="Red_TextChanged" />
                 <TextBlock Grid.Row="0" Grid.Column="3" Text="green at" VerticalAlignment="Center" Margin="16,0,8,0" />
                 <TextBox Grid.Row="0" Grid.Column="4" x:Name="SilverGreen" Margin="0,4" />
 
                 <TextBlock Grid.Row="1" Text="Gold tier review %" VerticalAlignment="Center" />
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="red below" VerticalAlignment="Center" Margin="0,0,8,0" />
-                <TextBox Grid.Row="1" Grid.Column="2" x:Name="GoldRed" Margin="0,4" />
+                <TextBox Grid.Row="1" Grid.Column="2" x:Name="GoldRed" Margin="0,4" TextChanged="Red_TextChanged" />
                 <TextBlock Grid.Row="1" Grid.Column="3" Text="green at" VerticalAlignment="Center" Margin="16,0,8,0" />
                 <TextBox Grid.Row="1" Grid.Column="4" x:Name="GoldGreen" Margin="0,4" />
 
                 <TextBlock Grid.Row="2" Text="Gold tier items requested" VerticalAlignment="Center" />
                 <TextBlock Grid.Row="2" Grid.Column="1" Text="red below" VerticalAlignment="Center" Margin="0,0,8,0" />
-                <TextBox Grid.Row="2" Grid.Column="2" x:Name="CountRed" Margin="0,4" />
+                <TextBox Grid.Row="2" Grid.Column="2" x:Name="CountRed" Margin="0,4" TextChanged="Red_TextChanged" />
                 <TextBlock Grid.Row="2" Grid.Column="3" Text="green at" VerticalAlignment="Center" Margin="16,0,8,0" />
                 <TextBox Grid.Row="2" Grid.Column="4" x:Name="CountGreen" Margin="0,4" />
             </Grid>
+            <!-- Shown when a red cut-off is set below what Amazon actually requires. -->
+            <TextBlock x:Name="AmazonNote" Visibility="Collapsed" Margin="0,6,0,0" TextWrapping="Wrap" MaxWidth="620"
+                       HorizontalAlignment="Left" Foreground="#C2414E" />
 
             <TextBlock Text="Window" FontSize="18" FontWeight="SemiBold" Margin="0,24,0,4" />
             <Grid>

@@ -7,7 +7,7 @@
             <TextBlock x:Name="WindowSub" Opacity="0.7" Margin="0,0,0,10" />
             <WrapPanel x:Name="CurrentTiles" />
 
-            <!-- Shown only when a 14-day look ahead finds a requirement that would drop below its minimum. -->
+            <!-- Shown only when the 14-day look ahead finds a requirement that would drop below Amazon's minimum. -->
             <StackPanel x:Name="WarningSection" Visibility="Collapsed">
                 <Separator Margin="0,14,0,0" Opacity="0.5" />
                 <StackPanel Orientation="Horizontal" Margin="0,14,0,6">
@@ -15,6 +15,7 @@
                                Foreground="#C2414E" VerticalAlignment="Center" Margin="0,0,10,0" />
                     <TextBlock x:Name="WarningHeading" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" />
                 </StackPanel>
+                <TextBlock x:Name="WarningIntro" FontSize="15" Margin="32,0,0,2" TextWrapping="Wrap" />
                 <StackPanel x:Name="WarningList" Margin="32,0,0,0" />
             </StackPanel>
 

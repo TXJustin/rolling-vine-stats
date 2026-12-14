@@ -36,13 +36,22 @@ public partial class DashboardView : UserControl
             $"{w.Requested - w.Reviewed} still to review"));
         AddPercentTiles(CurrentTiles, s, w);
 
-        // Always 14 days ahead, whatever period the projection below is set to.
-        var shortfalls = StatsCalculator.Shortfalls(items, today, s);
+        // Always 14 days ahead and against Amazon's own minimums, whatever the projection and color settings are.
+        const int days = StatsCalculator.WarningDays;
+        var shortfalls = StatsCalculator.Shortfalls(items, today);
         WarningSection.Visibility = shortfalls.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        WarningHeading.Text = $"With no new activity in {StatsCalculator.WarningDays} days these items will fall below minimum requirements:";
+        WarningHeading.Text = $"Automatic {days} day safety check against Amazon requirements";
+        WarningIntro.Text = shortfalls.Any(x => x.BelowAtEnd)
+            ? $"With no new activity in {days} days these items will fall below minimum requirements:"
+            : $"With no new activity these items will dip below minimum requirements within {days} days:";
         WarningList.Children.Clear();
         foreach (var x in shortfalls)
-            WarningList.Children.Add(new TextBlock { Text = $"{x.Label}: {x.Value}", FontSize = 15, Margin = new Thickness(0, 2, 0, 2) });
+        {
+            var text = x.BelowAtEnd
+                ? $"{x.Label}: {x.ValueAtEnd}" + (x.FirstDay > 1 && x.FirstDay < days ? $" (below minimum from day {x.FirstDay})" : "")
+                : $"{x.Label}: {x.ValueThen} on day {x.FirstDay} (back up to {x.ValueAtEnd} by day {days})";
+            WarningList.Children.Add(new TextBlock { Text = text, FontSize = 15, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2) });
+        }
 
         DaysBox.Text = s.RollOffDays.ToString();
         var leaving = items.Where(i => i.OrderDate >= w.FirstDay && i.OrderDate < f.After.FirstDay)

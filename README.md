@@ -15,7 +15,8 @@ This is a Windows app for Amazon Vine Voices that facilitates submitting Vine re
 ## Features
 
 - **Dashboard:** current review rate and item counts for the last 180 days, counted by order date with cancelled orders removed. Each stat is colored by how close you are to the tier minimum.  All dashboard stats update when the app is opened, or if left open it updates with any change such as reviewing an item, marking an item reviewed or a new import of your Amazon Vine data file.  It also updates when the time crosses midnight or if the PC has come back from being asleep.  On the settings page you can configure the thresholds based upon your own comfort level for when the indicators color green / yellow / red.  These numbers are calculated by the app based on the export from Amazon Vine and reviews created through the app.  Any review not created through the app is not counted unless you go into the Items and Reviews section of the app and manually mark the item as reviewed.  *Note*  The Amazon Vine rolling window is supposed to start 1/6/2027, so if you look at your account page right now the stats in the app will not match what you see since the Vine page is still showing the set 6 month review window between evaluations.  
-- **Roll-off projection:** what your numbers will look like after the orders in the next *n* days drop out of the window and shows the products for that time frame and the date they will roll off.  Regardless of the time frame you select, the app checks a two week window and will show a warning note if no new activity in 14 days would drop you below the minimum requirements for any measured stat.
+- **Roll-off projection:** what your numbers will look like after the orders in the next *n* days drop out of the window and shows the products for that time frame and the date they will roll off.  It is possible for your stats to be fine based upon the timeframe you select for your projection, but that at a point inside that window where you would fall below your configured threshold and then back up.  If this occurs, it will note this as a warning.
+  - Regardless of the time frame you select or what your prefernces are for showing a stat as green/yellow/red an automatic safety check runs in the background and will show a warning if items requested, or review percentages would fall below Amazon's requirements.  The only time you will see this section is if it applies, otherwise it is not seen.
 - **Items & Reviews:** every Vine order that is on the Amazon export and every review that you have written through the app.  Saved reviews not yet submitted show here.  You can mark any item as reviewed that was completed outside the app.  This is necessary for accurate projections.  The app does not gather reviews that you have previously written or wrote outside of the app - I fear that could be looked down upon as potential web-scraping and not something I want to risk for myself, much less for anyone else.
 - **Write a review:** a built-in Amazon browser with a review editor, star picker, spell check.  Takes you to the listing of pending reviews from the Amazon Vine page.  Clicking a product link or the Review Item button will open the Amazon review page and activate the form in the app to write a review.  It also opens the product listing in the next tab so you can easily refer to it as necessary.  You can save a review locally as a draft if not complete and come back to it later.  Once happy with your review the Save & Fill button fills out the Amazon review form.  If you are happy with the review, submit the review using the submit button from the Amazon web page - the app does not submit to Amazon, that power and decision is always yours.  Your review text is saved locally and any media saved locally as well (If you have that option enabled in settings).  
 - **Automatic report download:** the app can fetch your itemized report (XLSX) from your Vine account page on a schedule you choose (every 24 hours by default; 0 turns it off). It only contacts Amazon when a check is due. When opening the app if it has been more than 24 hours since the last check, it will perform the check.  If left open, the app will check roughly 15 minutes after the 24 hour mark since the last check has passed.
@@ -68,11 +69,11 @@ Pushing a tag such as `v1.1.0` makes GitHub Actions build the installer and publ
 
 ### Project layout
 
-| Folder | What's in it |
-| --- | --- |
-| `src/RollingVineStats.Core` | Data store (SQLite + Dapper), Amazon report reader (ClosedXML), 180-day statistics |
-| `src/RollingVineStats.App` | WPF user interface (Windows 11 Fluent theme), WebView2 browser windows |
-| `tests/RollingVineStats.Tests` | xUnit tests |
+| Folder                         | What's in it                                                                       |
+| ------------------------------ | ---------------------------------------------------------------------------------- |
+| `src/RollingVineStats.Core`    | Data store (SQLite + Dapper), Amazon report reader (ClosedXML), 180-day statistics |
+| `src/RollingVineStats.App`     | WPF user interface (Windows 11 Fluent theme), WebView2 browser windows             |
+| `tests/RollingVineStats.Tests` | xUnit tests                                                                        |
 
 ## License
 

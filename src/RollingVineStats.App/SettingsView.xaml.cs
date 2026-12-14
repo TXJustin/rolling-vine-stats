@@ -40,6 +40,24 @@ public partial class SettingsView : UserControl
         AutoReportHours.Text = s.AutoReportHours.ToString();
         SaveReviewMedia.IsChecked = s.SaveReviewMedia;
         Status.Text = "";
+        Red_TextChanged(this, null!);
+    }
+
+    /// <summary>Points out a red cut-off below Amazon's own minimum: the colors would say "fine" when Amazon wouldn't.</summary>
+    private void Red_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (AmazonNote is null) return; // while the page is still loading
+        var low = new List<string>();
+        void Check(TextBox box, double minimum, string what)
+        {
+            if (double.TryParse(box.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var v) && v < minimum) low.Add(what);
+        }
+        Check(SilverRed, AmazonRules.SilverPercent, $"Silver tier review % (Amazon requires {N(AmazonRules.SilverPercent)}%)");
+        Check(GoldRed, AmazonRules.GoldPercent, $"Gold tier review % (Amazon requires {N(AmazonRules.GoldPercent)}%)");
+        Check(CountRed, AmazonRules.GoldItems, $"Gold tier items requested (Amazon requires {AmazonRules.GoldItems})");
+        AmazonNote.Visibility = low.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AmazonNote.Text = "Below Amazon's minimum: " + string.Join("; ", low) +
+                          ". A stat between your setting and Amazon's minimum won't show red. The dashboard's 14 day safety check always uses Amazon's minimums.";
     }
 
     private static string N(double v) => v.ToString("0.##", CultureInfo.CurrentCulture);
