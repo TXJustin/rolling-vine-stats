@@ -43,6 +43,7 @@ public partial class MainWindow : Window
         // Installed copies look for a new version shortly after start-up and then every 6 hours.
         if (_updater is not null)
         {
+            ShowWhatsNewAfterUpdate(_updater.CurrentVersion, AppUpdater.RepositoryUrl);
             var updateTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromHours(6) };
             updateTimer.Tick += async (_, _) => await CheckForUpdateAsync();
             Loaded += async (_, _) =>
@@ -66,7 +67,33 @@ public partial class MainWindow : Window
         {
             UpdateText.Text = $"Version {version} is ready. It installs the next time you close the app, or restart now.";
             UpdatePanel.Visibility = Visibility.Visible;
+            WhatsNewPanel.Visibility = Visibility.Collapsed; // the newer notice takes its place
         }
+    }
+
+    private const string LastOpenedVersionKey = "last_opened_version";
+    private string? _changelogUrl;
+
+    /// <summary>
+    /// The first time the app opens after an update, offers a link to the changelog on GitHub. The version is
+    /// recorded straight away, so the notice isn't shown again whether or not the link is clicked.
+    /// </summary>
+    private void ShowWhatsNewAfterUpdate(string? version, string? repositoryUrl)
+    {
+        if (version is null) return;
+        var updated = UpdateNotice.IsFirstOpenAfterUpdate(_db.GetValue(LastOpenedVersionKey), version, _db.CountOrderRows() > 0);
+        _db.SetValue(LastOpenedVersionKey, version);
+        if (!updated || repositoryUrl is null) return;
+        _changelogUrl = UpdateNotice.ChangelogUrl(repositoryUrl, version);
+        WhatsNewText.Text = $"Updated to version {version}.";
+        WhatsNewPanel.Visibility = Visibility.Visible;
+    }
+
+    private void WhatsNew_Click(object sender, RoutedEventArgs e)
+    {
+        WhatsNewPanel.Visibility = Visibility.Collapsed;
+        if (_changelogUrl is not null)
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_changelogUrl) { UseShellExecute = true });
     }
 
     private void RestartToUpdate_Click(object sender, RoutedEventArgs e)

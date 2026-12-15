@@ -89,6 +89,16 @@
                         <Button Content="Restart to update" Click="RestartToUpdate_Click" Padding="12,5" Margin="0,8,0,0" HorizontalAlignment="Left" />
                     </StackPanel>
                 </Border>
+                <!-- Shown once, the first time the app opens after an update (installed copies only) -->
+                <Border x:Name="WhatsNewPanel" Visibility="Collapsed" CornerRadius="6" Padding="12,10" Margin="4,0,4,6" BorderThickness="1"
+                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource AccentFillColorDefaultBrush}">
+                    <StackPanel>
+                        <TextBlock x:Name="WhatsNewText" TextWrapping="Wrap" FontSize="13" />
+                        <TextBlock FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap">
+                            <Hyperlink Click="WhatsNew_Click">Click here to see what's new</Hyperlink>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
                 <Separator Margin="4,8" />
                 <ListBox x:Name="BottomNav" BorderThickness="0" Background="Transparent"
                          SelectionChanged="Nav_SelectionChanged" Padding="0">

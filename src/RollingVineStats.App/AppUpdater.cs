@@ -17,6 +17,13 @@ public sealed class AppUpdater
 
     private AppUpdater(UpdateManager manager) => _manager = manager;
 
+    /// <summary>The GitHub repository that built this copy, or null for a build made by hand.</summary>
+    public static string? RepositoryUrl { get; } =
+        typeof(AppUpdater).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(a => a.Key == "UpdateRepo")?.Value is { } repo && !string.IsNullOrWhiteSpace(repo)
+            ? "https://github.com/" + repo
+            : null;
+
     /// <summary>Null when this copy can't update itself (not installed, or built without an update source).</summary>
     public static AppUpdater? Create()
     {
@@ -25,10 +32,8 @@ public sealed class AppUpdater
             var source = Environment.GetEnvironmentVariable("RVS_UPDATE_SOURCE");
             if (string.IsNullOrWhiteSpace(source))
             {
-                var repo = typeof(AppUpdater).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-                    .FirstOrDefault(a => a.Key == "UpdateRepo")?.Value;
-                if (string.IsNullOrWhiteSpace(repo)) return null;
-                source = "https://github.com/" + repo;
+                if (RepositoryUrl is null) return null;
+                source = RepositoryUrl;
             }
             IUpdateSource updateSource = Directory.Exists(source)
                 ? new SimpleFileSource(new DirectoryInfo(source))
