@@ -2,6 +2,7 @@ name: Release
 
 # Push a tag such as v1.1.0 to build the app and publish it as a GitHub Release:
 #   RollingVineStats-Setup.exe  installer (Velopack): Start menu entry, automatic updates
+# The release page's text is this version's section of CHANGELOG.md (see .github/release-notes.ps1).
 # Installed copies update from the repository that built them (UpdateRepo below), so a fork's
 # releases update the fork's users and never the original's.
 on:
@@ -34,6 +35,12 @@ jobs:
         run: |
           $v = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '0.0.0-dev' }
           "number=$v" >> $env:GITHUB_OUTPUT
+
+      # Stops here, before anything is published, if CHANGELOG.md has no section for this version.
+      - name: Release notes
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: ./.github/release-notes.ps1 -Version ${{ steps.version.outputs.number }} | Out-File release-notes.md -Encoding utf8
 
       - name: Publish app for the installer
         shell: pwsh
@@ -73,6 +80,4 @@ jobs:
         with:
           files: release/*
           generate_release_notes: true
-          body: |
-            **Download `RollingVineStats-Setup.exe`** to install the app with a Start menu entry and automatic updates.
-            Windows may warn that the file is from an unknown publisher: click **More info → Run anyway**.
+          body_path: release-notes.md
