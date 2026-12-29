@@ -17,7 +17,8 @@ public sealed class ItemRow(ItemWithReview x, DateOnly windowFirstDay, int windo
     public DateTime OrderDate => Item.OrderDate.ToDateTime(TimeOnly.MinValue);
     public string Product => Item.ProductName;
     public decimal Etv => Item.EstimatedTaxValue;
-    public string ReviewedMark => Item.IsReviewed ? "✓" : "";
+    public string ReviewedMark => Item.IsReviewed ? "✓" : IsDraft ? "Draft" : "";
+    public bool IsDraft => Review is { IsDraft: true } r && (r.Title.Length > 0 || r.Body.Length > 0 || r.Stars is not null);
     public int Stars => Review?.Stars ?? 0;
     public string StarsText => Review?.Stars is int s ? new string('★', s) + new string('☆', 5 - s) : "";
     public bool InWindow => Item.OrderDate >= windowFirstDay;
@@ -218,6 +219,7 @@ public partial class ItemsView : UserControl
         DetailsRun.Text = $"Ordered {row.Item.OrderDate:MM/dd/yyyy} · {row.Item.Asin} · {row.Etv:C} · ";
         _stars = row.Review?.Stars;
         ShowStars();
+        SubmittedBox.IsChecked = row.Item.IsReviewed;
         DateBox.SelectedDate = row.Review?.ReviewDate?.ToDateTime(TimeOnly.MinValue);
         TitleBox.Text = row.Review?.Title ?? "";
         BodyBox.Text = row.Review?.Body ?? "";
@@ -229,6 +231,8 @@ public partial class ItemsView : UserControl
         EditorStatus.Text = row.Review switch
         {
             null => "Not reviewed yet.",
+            { IsDraft: true } when row.IsDraft => "Draft: doesn't count as reviewed yet.",
+            { IsDraft: true } => "Not reviewed yet.",
             { Source: "manual", Body: "" } => "Marked as reviewed. No review text was saved for this item.",
             _ => "",
         };
@@ -280,6 +284,7 @@ public partial class ItemsView : UserControl
             Title = TitleBox.Text.Trim(),
             Body = BodyBox.Text.Trim(),
             Source = "app",
+            IsDraft = SubmittedBox.IsChecked != true,
         });
         _dirty = false;
     }
@@ -288,7 +293,7 @@ public partial class ItemsView : UserControl
     {
         SaveCurrent();
         _changed();
-        EditorStatus.Text = "Saved.";
+        EditorStatus.Text = SubmittedBox.IsChecked == true ? "Saved." : "Saved as a draft. It doesn't count as reviewed yet.";
     }
 
     private void Revert_Click(object sender, RoutedEventArgs e) => ShowEditor(_current);

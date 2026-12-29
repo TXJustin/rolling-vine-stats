@@ -86,6 +86,17 @@ public sealed class Database
                 """, transaction: tx);
             tx.Commit();
         }
+        if (version < 2)
+        {
+            // Drafts used to be saved like any other review, so existing ones can't be told apart: all stay counted.
+            if (version == 1) Backup("before-upgrade", keep: int.MaxValue);
+            using var tx = c.BeginTransaction();
+            c.Execute("""
+                ALTER TABLE reviews ADD COLUMN is_draft INTEGER NOT NULL DEFAULT 0;
+                PRAGMA user_version = 2;
+                """, transaction: tx);
+            tx.Commit();
+        }
     }
 
     // ---------------------------------------------------------------- orders
@@ -141,7 +152,7 @@ public sealed class Database
         using var c = Open();
         return c.Query<ItemDto>("""
             SELECT o.order_number, o.asin, o.product_name, o.order_date, o.shipped_date, o.etv,
-                   EXISTS (SELECT 1 FROM reviews r WHERE r.order_number = o.order_number) AS reviewed
+                   EXISTS (SELECT 1 FROM reviews r WHERE r.order_number = o.order_number AND r.is_draft = 0) AS reviewed
             FROM orders o
             WHERE o.order_type = 'ORDER'
               AND NOT EXISTS (SELECT 1 FROM orders x
@@ -196,17 +207,17 @@ public sealed class Database
         using var c = Open();
         using var tx = c.BeginTransaction();
         var p = new { OrderNumber = string.IsNullOrWhiteSpace(r.OrderNumber) ? null : r.OrderNumber, r.Asin, r.ProductName,
-                      rd = D(r.ReviewDate), r.Stars, r.Title, r.Body, r.Source, now };
+                      rd = D(r.ReviewDate), r.Stars, r.Title, r.Body, r.Source, r.IsDraft, now };
         long id;
         if (p.OrderNumber is not null)
         {
             id = c.ExecuteScalar<long>("""
                 INSERT INTO reviews (order_number, asin, product_name, review_date, stars, title, body,
-                                     source, external_id, created_utc, updated_utc)
-                VALUES (@OrderNumber, @Asin, @ProductName, @rd, @Stars, @Title, @Body, @Source, NULL, @now, @now)
+                                     source, external_id, created_utc, updated_utc, is_draft)
+                VALUES (@OrderNumber, @Asin, @ProductName, @rd, @Stars, @Title, @Body, @Source, NULL, @now, @now, @IsDraft)
                 ON CONFLICT(order_number) WHERE order_number IS NOT NULL DO UPDATE SET
                     review_date=excluded.review_date, stars=excluded.stars, title=excluded.title,
-                    body=excluded.body, updated_utc=excluded.updated_utc
+                    body=excluded.body, updated_utc=excluded.updated_utc, is_draft=excluded.is_draft
                 RETURNING id;
                 """, p, tx);
         }
@@ -218,16 +229,16 @@ public sealed class Database
             {
                 c.Execute("""
                     UPDATE reviews SET product_name=@ProductName, review_date=@rd, stars=@Stars, title=@Title,
-                        body=@Body, updated_utc=@now WHERE id=@w
-                    """, new { p.ProductName, p.rd, p.Stars, p.Title, p.Body, p.now, w }, tx);
+                        body=@Body, updated_utc=@now, is_draft=@IsDraft WHERE id=@w
+                    """, new { p.ProductName, p.rd, p.Stars, p.Title, p.Body, p.now, p.IsDraft, w }, tx);
                 id = w;
             }
             else
             {
                 id = c.ExecuteScalar<long>("""
                     INSERT INTO reviews (order_number, asin, product_name, review_date, stars, title, body,
-                                         source, external_id, created_utc, updated_utc)
-                    VALUES (NULL, @Asin, @ProductName, @rd, @Stars, @Title, @Body, @Source, NULL, @now, @now)
+                                         source, external_id, created_utc, updated_utc, is_draft)
+                    VALUES (NULL, @Asin, @ProductName, @rd, @Stars, @Title, @Body, @Source, NULL, @now, @now, @IsDraft)
                     RETURNING id;
                     """, p, tx);
             }
@@ -242,15 +253,16 @@ public sealed class Database
         GetReviews().Where(r => r.OrderNumber is null).ToList();
 
     /// <summary>
-    /// Works out which order a review of <paramref name="asin"/> belongs to: the newest unreviewed order of that
-    /// ASIN, otherwise the newest reviewed one (to edit a review, e.g. after Amazon rejects it). Also returns
+    /// Works out which order a review of <paramref name="asin"/> belongs to: one with a draft to finish, else the
+    /// newest unreviewed order of that ASIN, otherwise the newest reviewed one (to edit a review, e.g. after Amazon rejects it). Also returns
     /// any review already saved for it, including one still waiting for its order to be imported.
     /// </summary>
     public ReviewTarget FindReviewTarget(string asin)
     {
         asin = asin.Trim().ToUpperInvariant();
         var matches = GetItemsWithReviews().Where(x => x.Item.Asin == asin).OrderByDescending(x => x.Item.OrderDate).ToList();
-        var pick = matches.FirstOrDefault(x => x.Review is null) ?? matches.FirstOrDefault();
+        var pick = matches.FirstOrDefault(x => x.Review is { IsDraft: true })
+                   ?? matches.FirstOrDefault(x => x.Review is null) ?? matches.FirstOrDefault();
         var existing = pick?.Review ?? GetWaitingReviews().FirstOrDefault(r => r.Asin == asin);
         return new ReviewTarget(asin, pick?.Item, existing);
     }
@@ -282,7 +294,10 @@ public sealed class Database
         }
     }
 
-    /// <summary>Marks items as reviewed without saving any review text (e.g. reviews written before using this app).</summary>
+    /// <summary>
+    /// Marks items as reviewed without saving any review text (e.g. reviews written before using this app).
+    /// A draft keeps its text and counts as reviewed from now on.
+    /// </summary>
     public int MarkReviewed(IEnumerable<Item> items)
     {
         var added = 0;
@@ -294,7 +309,8 @@ public sealed class Database
             added += c.Execute("""
                 INSERT INTO reviews (order_number, asin, product_name, review_date, source, created_utc, updated_utc)
                 VALUES (@OrderNumber, @Asin, @ProductName, NULL, 'manual', @now, @now)
-                ON CONFLICT(order_number) WHERE order_number IS NOT NULL DO NOTHING
+                ON CONFLICT(order_number) WHERE order_number IS NOT NULL
+                    DO UPDATE SET is_draft=0, updated_utc=excluded.updated_utc WHERE is_draft=1
                 """, new { i.OrderNumber, i.Asin, i.ProductName, now }, tx);
         }
         tx.Commit();
@@ -379,7 +395,7 @@ public sealed class Database
     {
         Id = d.id, OrderNumber = d.order_number, Asin = d.asin, ProductName = d.product_name,
         ReviewDate = P(d.review_date), Stars = d.stars, Title = d.title, Body = d.body,
-        Source = d.source, ExternalId = d.external_id,
+        Source = d.source, ExternalId = d.external_id, IsDraft = d.is_draft != 0,
     };
 
 #pragma warning disable IDE1006 // column-named DTOs for Dapper
@@ -418,6 +434,7 @@ public sealed class Database
         public string body { get; set; } = "";
         public string source { get; set; } = "";
         public string? external_id { get; set; }
+        public long is_draft { get; set; }
     }
 #pragma warning restore IDE1006
 }

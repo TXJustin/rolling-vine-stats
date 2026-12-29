@@ -97,4 +97,79 @@ public class ReviewTests
         db.DeleteReviews([first.OrderNumber]);
         Assert.False(db.GetActiveItems().Single(i => i.Asin == "B000000001").IsReviewed);
     }
+
+    private static Review Draft(Item i, string title, bool draft = true) => new()
+    {
+        OrderNumber = i.OrderNumber, Asin = i.Asin, ProductName = i.ProductName, Title = title, Body = "text", IsDraft = draft,
+    };
+
+    [Fact]
+    public void A_draft_counts_only_once_submitted_or_marked_and_keeps_its_text()
+    {
+        using var t = new TempFolder();
+        var db = Seed(t);
+        var items = db.GetActiveItems();
+        var (a, b) = (items.Single(i => i.Asin == "B000000001"), items.Single(i => i.Asin == "B000000002"));
+        db.SaveReview(Draft(a, "One"));
+        db.SaveReview(Draft(b, "Two"));
+        Assert.All(db.GetActiveItems(), i => Assert.False(i.IsReviewed));
+        Assert.Equal("One", db.FindReviewTarget(a.Asin).Existing!.Title);
+
+        db.SaveReview(Draft(a, "One, final", draft: false));
+        Assert.Equal(1, db.MarkReviewed([a, b])); // only b still needed it
+
+        Assert.Equal([a.Asin, b.Asin], db.GetActiveItems().Where(i => i.IsReviewed).Select(i => i.Asin).Order());
+        Assert.Equal(["One, final", "Two"], db.GetReviews().Select(r => r.Title).Order());
+
+        db.SaveReview(Draft(b, "Two")); // "Submitted" unticked again
+        Assert.False(db.GetActiveItems().Single(i => i.Asin == b.Asin).IsReviewed);
+    }
+
+    [Fact]
+    public void A_draft_waiting_for_its_order_is_still_a_draft_after_the_import()
+    {
+        using var t = new TempFolder();
+        var db = Seed(t);
+        db.SaveReview(new Review { Asin = "B0TESTITM9", Title = "Early", Body = "x", IsDraft = true });
+        db.UpsertOrders(AmazonReportReader.Read(AmazonReport(t.File("new.xlsx"),
+            Order("111-0000000-0000009", "B0TESTITM9", "12/01/2026", "12/02/2026", 15))).Rows);
+
+        var linked = db.GetItemsWithReviews().Single(x => x.Item.Asin == "B0TESTITM9");
+        Assert.True(linked.Review!.IsDraft);
+        Assert.False(linked.Item.IsReviewed);
+    }
+
+    [Fact]
+    public void An_ordered_twice_item_reopens_its_draft_rather_than_the_other_order()
+    {
+        using var t = new TempFolder();
+        var db = Seed(t);
+        db.SaveReview(Draft(db.GetActiveItems().Single(i => i.Asin == "B000000001"), "Unfinished"));
+        db.UpsertOrders(AmazonReportReader.Read(AmazonReport(t.File("again.xlsx"),
+            Order("111-0000000-0000008", "B000000001", "12/01/2026", "12/02/2026", 15))).Rows);
+        Assert.Equal("Unfinished", db.FindReviewTarget("B000000001").Existing?.Title);
+    }
+
+    [Fact]
+    public void Upgrading_an_older_database_keeps_reviews_counted_and_makes_a_backup()
+    {
+        using var t = new TempFolder();
+        var db = Seed(t);
+        db.SaveReview(Draft(db.GetActiveItems().Single(i => i.Asin == "B000000001"), "Old", draft: false));
+        using (var c = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={db.Paths.DatabasePath};Pooling=False"))
+        {
+            c.Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "ALTER TABLE reviews DROP COLUMN is_draft; PRAGMA user_version = 1;"; // as 1.3.0 left it
+            cmd.ExecuteNonQuery();
+        }
+
+        var upgraded = t.NewDatabase();
+
+        Assert.True(upgraded.GetActiveItems().Single(i => i.Asin == "B000000001").IsReviewed);
+        Assert.Equal("Old", Assert.Single(upgraded.GetReviews()).Title);
+        Assert.Single(Directory.GetFiles(upgraded.Paths.BackupFolder, "*before-upgrade.db"));
+        t.NewDatabase(); // opening again doesn't upgrade again
+        Assert.Single(Directory.GetFiles(upgraded.Paths.BackupFolder, "*before-upgrade.db"));
+    }
 }

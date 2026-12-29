@@ -37,6 +37,8 @@ public sealed class Review
     public int? Stars { get; set; }
     public string Title { get; set; } = "";
     public string Body { get; set; } = "";
+    /// <summary>Saved here but not submitted to Amazon yet, so its item doesn't count as reviewed.</summary>
+    public bool IsDraft { get; set; }
     public string Source { get; set; } = "app";
     public string? ExternalId { get; set; }
 }

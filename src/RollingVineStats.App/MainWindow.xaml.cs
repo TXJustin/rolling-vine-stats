@@ -327,7 +327,7 @@ public partial class MainWindow : Window
             "The \"Not reviewed\" filter at the top helps.\n" +
             "  3. Click \"Mark selected as reviewed\".\n\n" +
             "From now on you don't need to do this for reviews you write with \"Write a review…\": " +
-            "saving a review there marks the item as reviewed automatically.\n\n" +
+            "\"Save & fill Amazon form\" marks the item as reviewed automatically. \"Save only\" keeps a draft, which doesn't count yet.\n\n" +
             "Open Items & Reviews now?";
         if (MessageBox.Show(this, tip, "Welcome to Rolling Vine Stats", MessageBoxButton.YesNo, MessageBoxImage.Information)
             == MessageBoxResult.Yes)

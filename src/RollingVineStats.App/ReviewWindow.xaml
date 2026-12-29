@@ -79,7 +79,8 @@
                 <StackPanel Orientation="Horizontal">
                     <Button x:Name="FillButton" Content="Save &amp; fill Amazon form" Click="Fill_Click" Padding="14,7" FontWeight="SemiBold"
                             ToolTip="Saves your review here, then puts the stars, title, text, photos and videos into Amazon's form (Ctrl+Enter)" />
-                    <Button x:Name="SaveButton" Content="Save only" Click="Save_Click" Padding="10,7" Margin="8,0,0,0" />
+                    <Button x:Name="SaveButton" Content="Save only" Click="Save_Click" Padding="10,7" Margin="8,0,0,0"
+                            ToolTip="Saves a draft here. It doesn't count as reviewed until you fill Amazon's form with it or mark it as submitted." />
                     <Button x:Name="CopyButton" Content="Copy" Click="Copy_Click" Padding="10,7" Margin="8,0,0,0" ToolTip="Copy title and review to the clipboard" />
                     <Button x:Name="CancelButton" Content="Cancel" Click="Cancel_Click" Padding="10,7" Margin="8,0,0,0"
                             ToolTip="Close this item's tabs and go back to the Vine Reviews list" />

@@ -423,6 +423,8 @@ public partial class ReviewWindow : Window
 
     private static string Describe(ReviewTarget target) => (target.Item, target.Existing) switch
     {
+        ({ } i, { IsDraft: true }) =>
+            $"Ordered {i.OrderDate:MM/dd/yyyy} · {target.Asin}. Your saved draft is loaded below. It doesn't count as reviewed yet.",
         ({ } i, { Body.Length: > 0 } r) =>
             $"Ordered {i.OrderDate:MM/dd/yyyy} · {target.Asin}. You saved a review{(r.ReviewDate is { } d ? $" on {d:MM/dd/yyyy}" : "")}; it's loaded below so you can rework it.",
         ({ } i, not null) => $"Ordered {i.OrderDate:MM/dd/yyyy} · {target.Asin}. Marked as reviewed earlier, with no saved text.",
@@ -541,9 +543,16 @@ public partial class ReviewWindow : Window
         BodyCount.Text = $"{words} words · {BodyBox.Text.Length} characters";
     }
 
-    private void Save(ItemSession s)
+    /// <summary>
+    /// Saves the review. Unless it's on its way to Amazon (<paramref name="submitting"/>) it's a draft, which doesn't
+    /// count as reviewed. Saving changes to a review that already counts doesn't turn it back into a draft.
+    /// </summary>
+    private void Save(ItemSession s, bool submitting = false)
     {
         if (s == _active) StoreForm();
+        // Looked up now, not when the tab opened: it may have been marked as submitted in Items & Reviews since.
+        var order = s.Target.Item?.OrderNumber;
+        var counted = _db.GetReviews().Any(r => r.OrderNumber == order && r.Asin == s.Asin && !r.IsDraft);
         _db.SaveReview(new Review
         {
             OrderNumber = s.Target.Item?.OrderNumber,
@@ -554,6 +563,7 @@ public partial class ReviewWindow : Window
             Title = s.Title.Trim(),
             Body = s.Body.Trim(),
             Source = "app",
+            IsDraft = !submitting && !counted,
         });
         s.Dirty = false;
         s.Target = _db.FindReviewTarget(s.Asin);
@@ -565,7 +575,9 @@ public partial class ReviewWindow : Window
     {
         if (_active is null) return;
         Save(_active);
-        StatusText.Text = "Saved. Nothing was filled in on Amazon.";
+        StatusText.Text = _active.Target.Existing is { IsDraft: true }
+            ? "Saved as a draft. It doesn't count as reviewed yet, and nothing was filled in on Amazon."
+            : "Saved. Nothing was filled in on Amazon.";
     }
 
     private async void Fill_Click(object sender, RoutedEventArgs e)
@@ -586,7 +598,7 @@ public partial class ReviewWindow : Window
             Ask($"This review has no {string.Join(" or ", missing)}. Save and fill anyway?", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
             return;
 
-        Save(s);
+        Save(s, submitting: true);
         BrowserTabs.SelectedItem = s.ReviewTab;
         FillButton.IsEnabled = false;
         string status;
