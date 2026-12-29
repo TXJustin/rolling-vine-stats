@@ -4,10 +4,11 @@ Newest version first. When a version is published, its section below is copied t
 
 ## 1.4.0
 
+- **What's new link:** Since you're here, you know about that change already. :)  Shows after an update as a one-time link to these notes.
 - **Drafts no longer count as reviewed.** Before, saving a review with "Save only" counted the item as reviewed even if you hadn't sent it to Amazon, which could make your review rate look better than it was. Now it's kept as a draft, and counts once you use "Save & fill Amazon form" or mark it as reviewed.
 - **Check your older drafts:** the app can't tell which reviews saved before this version were never submitted, so they all still count. If you have any, open them in Items & Reviews, untick **Submitted to Amazon** and click Save.
 - **Items & Reviews** shows "Draft" next to items with an unfinished review, and has a new "Submitted to Amazon" checkbox. Reviews you add there count only when it's ticked.
-- **What's new link:** after an update, the app shows a one-time link to these notes.
+
 
 ## 1.3.0
 
